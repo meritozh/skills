@@ -38,6 +38,7 @@ Input: a path, a slug, or nothing.
 - **A slug with both a feature doc and an open spec:** the one this session just wrote, or else ask, recommending the spec (it also tests whether the feature doc can be built).
 - **No doc yet, or `Status: draft`:** name `polaris`, `feature-new`, or `feature-iterate`, and stop.
 - **An archived spec** (`docs/spec/archived/`), or **a goal with `Status: reached`:** stop.
+- **A doc that has had three battles:** stop, as [step 8](#8-again) says.
 - **Another kind of doc:** name its skill from the list above and stop.
 
 Pin the doc and its state:
@@ -58,7 +59,7 @@ git status --short -- <doc>
 
   Battle only the unlanded steps and the interfaces they use. Landed steps are `diff-review`'s.
 
-Run files go in `.scratch/batman/<kind>-<slug>/`, `<kind>` being `goal`, `feature`, or `spec`, following [references/scratch.md](references/scratch.md). Its `state.md` holds one line per battle (number, doc hash, verdict) and one per objection (`#<n> [<severity>] <item>: <answer> → <outcome>`), updated after each of steps 3 to 7.
+Run files go in `.scratch/batman/<kind>-<slug>/`, `<kind>` being `goal`, `feature`, or `spec`, following [references/scratch.md](references/scratch.md). Its `state.md` holds one line per battle (number of 3, doc hash, verdict) and one per objection (`#<n> [<severity>] <item>: <answer> → <outcome>`), updated after each of steps 3 to 7.
 
 ### 2. Choose the prosecutor
 
@@ -77,6 +78,7 @@ You did not write it, and you have not seen the conversation that did. Read it a
 
 Read <absolute path of this skill's references/prosecution.md> and follow it: read the doc whole, read what it must agree with and the code its claims lean on, work every lens for its kind, and raise each objection that passes the gate, in its format, blockers first.
 [Spec with landed steps only:] Steps <numbers> have landed. Battle only the other steps and the interfaces they use.
+[Third battle only:] This is the last battle of this doc. Raise blockers and majors only.
 Do not edit any file. Do not soften an objection to be fair, and do not add a weak one to look strict.
 
 Write the objections, then the lenses line, to .scratch/batman/<kind>-<slug>/prosecution-<battle>.md.
@@ -141,9 +143,13 @@ Do not commit. Show what changed.
 
 ### 8. Again
 
-A second `/batman` on the same doc in the same session battles only the changed lines, and never re-raises an objection refuted or overruled. While `state.md` exists, take the last hash and those objections from it, not from the conversation.
+A later `/batman` on the same doc battles only the changed lines, and never re-raises an objection refuted or overruled. While `state.md` exists, take the battle count, the last hash, and those objections from it, not from the conversation. A caller that keeps its own record, such as `rpi`'s ledger, gives the count.
 
-A third battle that still finds new blockers means rework: write down the premise the doc keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)) and name `/polaris`, `/feature-iterate`, or `/to-implement-spec`, with that premise as its starting point.
+One doc gets three battles at most ([principles/cap-the-loop.md](principles/cap-the-loop.md)). No doc is perfect, and a doc battled until nothing is left never gets built. So:
+
+- The third battle is the last. Its prosecutor raises blockers and majors only.
+- Its rulings are final. The user rules on each objection left: fix it with no further battle, carry it as `overruled`, or rework. A third battle that still finds new blockers recommends rework: write down the premise the doc keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)) and name `/polaris`, `/feature-iterate`, or `/to-implement-spec`, with that premise as its starting point.
+- A fourth battle of the doc does not run. Say that the cap is reached, list the lines changed since the third battle as risks the user carries, and name the next step from the [Output](#output) table.
 
 Delete `.scratch/batman/<kind>-<slug>/` once the verdict is `holds` or `holds after fixes`. Any other verdict keeps it for the next battle.
 
@@ -152,7 +158,7 @@ Delete `.scratch/batman/<kind>-<slug>/` once the verdict is `holds` or `holds af
 The ruling turn:
 
 ```
-🦇 <doc> @ <short hash>: N blocker, N major, N minor
+🦇 <doc> @ <short hash>, battle <n>/3: N blocker, N major, N minor
 Prosecutor: fresh subagent | this session (anchored) | this session (new session). Defender: this session | you.
 
 ## Needs your ruling
@@ -181,6 +187,7 @@ After applying:
 #<n> [<severity>] <item>: fixed | ruled, fixed | refuted | out of scope | overruled | handed off
 
 doc:         <path> <hash before> → <hash after> | unchanged
+battle:      <n>/3
 prosecutor:  fresh subagent | this session (anchored) | this session (new session)
 lenses:      <lenses worked>
 objections:  N blocker, N major, N minor
