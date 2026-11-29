@@ -109,7 +109,7 @@ Ask in this order, skipping any with nothing to ask:
 How to ask:
 
 - At most four questions a round, through the structured question tool when there is one, your guess first. Otherwise a numbered list in chat.
-- Run another round only for what the answers raised. Never more than three rounds.
+- Run another round only for what the answers raised. Never more than three rounds ([principles/cap-the-loop.md](principles/cap-the-loop.md)): after the third, write your best guess and list it in the finish for the user to strike.
 - Filter answers too. For one that fails, say which test and where it belongs, and ask once whether to write it anyway.
 - Never ask the user to restate the repo or approve the built-in principles.
 - On a re-run with nothing `ask`, `stale`, `enforced`, or in conflict, ask only question 7. Skip this step when the user's message already says what to change.

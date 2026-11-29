@@ -65,7 +65,7 @@ A checkpoint that carries a ruling or a gate asks them in the same call. Nothing
    | A feature doc `decided` whose feature has a user interface, and no `docs/design/<slug>.md` | [design](#design) |
 | The same, with a design doc, and the ledger's `design` line names a feature hash other than `git hash-object docs/feature/<slug>.md`, or there is no ledger | [design](#design) when the user says the change reaches the screens, else the next row |
    | A feature doc `decided`, no open spec | `to-implement-spec` |
-   | An open spec with no landed step | battle the spec, unless the ledger says it holds at the spec's current hash |
+   | An open spec with no landed step | battle the spec, unless the ledger says it holds at the spec's current hash or it has had three battles |
    | An open spec with some steps landed | the build gate, which resumes `go-work` |
    | A spec archived by commits not yet reviewed | the visual check when the feature has a user interface and the ledger's `visual` line names no commit of this build, clean or not, else review |
 
@@ -104,14 +104,16 @@ Take a goal's feature lines one at a time, in `After` order, each from its featu
 
 Run `batman` with astra as the prosecutor:
 
-1. **Pin the doc.** `git hash-object <doc>`. The doc may be uncommitted.
+1. **Pin the doc.** `git hash-object <doc>`. The doc may be uncommitted. Its battle number is the ledger's count for this doc plus one.
 2. **Prosecute.** `delegate_task` with the astra target, `role: "review"`, `isolation: "shared"`, `title: "batman: <doc>"`, and batman's prosecutor brief (batman step 2) as the task, with the absolute path of batman's `references/prosecution.md` and batman's report file. Then follow the `next` it returns. Do not poll.
 3. **Defend** every objection in one pass, as batman step 4 says.
 4. **Press.** A new `delegate_task` with batman step 5's press brief, and nothing else. One press round.
 5. **Rule.** Send the ruling turn in batman's Output shape, then ask for the rulings as batman step 6 says. A battle with nothing to rule still ends at its checkpoint, which shows the verdict.
 6. **Apply** as batman step 7 says.
 
-A battle after a doc changed attacks only the changed lines: the brief names them with their line numbers, and lists the objections already refuted or overruled, which it must not raise again. A third battle of one doc that still finds new blockers means the doc needs rework: write down the premise it keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and go back to the skill that wrote it with that premise.
+A battle after a doc changed attacks only the changed lines: the brief names them with their line numbers, and lists the objections already refuted or overruled, which it must not raise again.
+
+Each doc gets three battles at most in the whole run, counting every battle a back edge starts ([principles/cap-the-loop.md](principles/cap-the-loop.md)). No design is perfect, and a doc battled until nothing is left never ships. The third battle is the last, and its brief says so. The user rules once on what it leaves, as batman step 8 says: fix with no further battle, carry as a risk, or rework. A third battle that still finds new blockers recommends rework: write down the premise the doc keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and go back to the skill that wrote it with that premise. After that, a `⚔` on the doc is skipped: its checkpoint says the cap is reached, and the lines changed since the third battle go to the [build gate](#build-gate) as unbattled.
 
 ## Prototype
 
@@ -152,14 +154,14 @@ When a stage fails, the checkpoint recommends going back to the doc that must ch
 | A review finding: the code misses the docs | [sol fix](#review) | review the new diff |
 | A review finding: the docs are wrong | `feature-iterate`, which takes a new spec for the change | the whole chain from ⚔ feature |
 
-A stage that runs again changes only what the failure touched.
+A stage that runs again changes only what the failure touched. A `⚔` in the last column runs only while the doc has battles left ([Battle](#battle)).
 
 ## Build gate
 
 The build starts when the spec battle holds (`holds` or `holds after fixes`, no hand-off waiting) and the spec's `Feature:` hash equals `git hash-object docs/feature/<slug>.md` (a spec with `Feature: none` has no hash). Send the user:
 
 - the goal, feature doc, and spec, each with its battle verdict;
-- every `overruled` objection, as a risk the user carries;
+- every `overruled` objection, and every line changed after a doc's third battle, as a risk the user carries;
 - the steps, and which run in parallel.
 
 Then ask one question, `Build`: `Commit the docs and build (Recommended)`, `Change a doc first`, `Stop`. On build:
@@ -240,13 +242,13 @@ When the review is clean or every finding is ruled, send `git log --oneline <sta
 
 ## Ledger
 
-End every turn that moves the run with the ledger, and write the same lines to `.scratch/rpi/<slug>/state.md`, each ⚔ there with the doc's short hash, plus one line per ruling and accepted risk:
+End every turn that moves the run with the ledger, and write the same lines to `.scratch/rpi/<slug>/state.md`, each ⚔ there with its battle count and the doc's short hash, plus one line per ruling and accepted risk:
 
 ```
 rpi · <slug> · astra: <model> · sol: <model>
-goal     docs/polaris/<slug>.md   ⚔ holds after fixes
-feature  docs/feature/<slug>.md   ⚔ holds @ <short hash>
-spec     docs/spec/<slug>.md      ⚔ back to /to-implement-spec: 2 hand-offs
+goal     docs/polaris/<slug>.md   ⚔ 1/3 holds after fixes
+feature  docs/feature/<slug>.md   ⚔ 3/3 holds @ <short hash>, cap reached
+spec     docs/spec/<slug>.md      ⚔ 2/3 back to /to-implement-spec: 2 hand-offs
 build    not started | <start>..HEAD, 4/6 steps | blocked at step 3: <why>
 design   docs/design/<slug>.md      confirmed @ feature <short hash>
 visual   @ <short hash> round 1: 7/10, 3 findings | clean

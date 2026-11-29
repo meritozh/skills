@@ -109,6 +109,10 @@
       "skills": ["polaris", "to-features", "feature-new", "feature-iterate", "to-implement-spec", "architect", "arena", "batman", "go-work", "diff-review", "pr", "rpi", "show-me", "code-bugfix", "architecture-review", "ui-design"]
     },
     {
+      "path": "principles/cap-the-loop.md",
+      "skills": ["project", "batman", "rpi"]
+    },
+    {
       "path": "principles/LICENSE",
       "skills": ["project", "polaris", "to-features", "feature-new", "feature-iterate", "prototype", "to-implement-spec", "architect", "arena", "batman", "go-work", "diff-review", "pr", "rpi", "show-me", "code-bugfix", "architecture-review", "ui-design"]
     }
