@@ -123,6 +123,8 @@ Only when `## Features` exists.
 
 Find the line that decides each case a user will meet. An undecided reachable case is an objection, rated by [Severity](#severity).
 
+Each item below applies only where the feature has what it names: a second kind of user, a permission, a dependency, a thing two actors can change. Where the feature has none, skip the item, and do not invent the case ([principles/defend-the-real-case.md](../principles/defend-the-real-case.md)).
+
 - **Who:** each kind of user; someone without the permission, and what they see.
 - **Entry:** every way in; started twice, or from two places at once.
 - **Does:** zero, one, and the most items; the first time and the next; cancelled or undone halfway; records from before the feature ships.
@@ -200,7 +202,7 @@ The spec's header and the docs principle in `AGENTS.md` are its form.
 Every objection carries all four, or it is dropped:
 
 1. **Where.** The line, quoted, with `file:line`. For something missing: the item it belongs under, and the case.
-2. **Breaks when.** A concrete scenario: the user, caller, input, or state, and what goes wrong for whom.
+2. **Breaks when.** A concrete scenario: the user, caller, input, or state, and what goes wrong for whom. The scenario is reachable: a user, entry point, or caller that the doc or the code has, at the scale and with the users the project has ([principles/defend-the-real-case.md](../principles/defend-the-real-case.md)).
 3. **Evidence.** For a claim about the code or another doc, the `file:line` read in this battle, labeled per [principles/show-the-evidence.md](../principles/show-the-evidence.md); a `guess` is not evidence. An objection that makes no such claim, such as an undecided case, needs none.
 4. **To close.** What the doc must settle, or which of two lines must give.
 
@@ -209,6 +211,7 @@ Not objections:
 - What the doc's form leaves out: a plan in a feature doc, or a decision in a spec that the feature doc already records.
 - How to build it, raised against a feature doc. What a feature does, raised against a goal.
 - A case a `Not this` line already excludes, unless the exclusion breaks something.
+- A case that only a user, entry point, load, or concurrency the project does not have can reach, or that needs two independent failures at once.
 - A feature or step the prosecutor would like to add.
 - Preferring a rejected option.
 

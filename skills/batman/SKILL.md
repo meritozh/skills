@@ -100,7 +100,7 @@ The defender answers every objection with exactly one of:
 | Open | The doc is silent on a choice nobody made | A recommended answer and its reason, for the user to rule |
 | Out of scope | The doc rightly leaves it out | The `Not this` line that excludes it, or the doc it belongs in: how to build it is the spec's, what a user meets is the feature doc's |
 
-- **This session defends:** answer every objection in one pass, written to `defense-<battle>.md`. Refute only with a citation, concede only with the text. Do not concede to end sooner, or defend a line because you wrote it.
+- **This session defends:** answer every objection in one pass, written to `defense-<battle>.md`. Refute only with a citation, concede only with the text. Do not concede to end sooner, or defend a line because you wrote it. An objection whose scenario no user or caller reaches fails the gate: refute it, and do not add a case to the doc for it.
 - **The user defends:** send the objections, then ask one question per objection. For a group answer ("fix the minors"), write and show each replacement text before applying. Ask again only about an objection left unanswered.
 
 ### 5. Press

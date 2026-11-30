@@ -67,7 +67,7 @@ First, label the diff against the stated goal: **on target**, **drift**, or **in
 
 - Every changed file and new public surface traces to the goal in one sentence. What cannot, a refactor inside a fix, an unmentioned dependency, or a cleanup that adds UI, default config, workflow permissions, or release behavior is drift until shown necessary.
 - A new setting, flag, environment variable, or command is drift without evidence of a real user split that one good default would not serve.
-- Report each new file, option, fallback, layer, or abstraction the change still holds without as removable.
+- Report each new file, option, fallback, layer, or abstraction the change still holds without as removable, and each guard, catch, or retry for a case no caller reaches ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
 
 When findings cluster on one cause (a bug class patched again, problems from the architecture, a simple problem made complex), stop listing patches and state the route verdict first: keep, adjust, replace, or insufficient information. Name an alternative only when it removes the whole class at an acceptable migration cost. Skip this when the user settled the route or a feature doc or spec records it.
 
@@ -122,7 +122,7 @@ Run the project's own check for the changed surface, on the real artifact ([prin
 Every finding needs all four, or it is dropped or made advisory:
 
 1. The exact `file:line`.
-2. The input or state that triggers the bad outcome.
+2. The input or state that triggers the bad outcome, and the caller or entry point (`file:line`) that delivers it. A trigger that no caller reaches, or that needs a load or concurrency the project does not have, is not a finding ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
 3. Evidence that callers and consumers were read, labeled per [principles/show-the-evidence.md](principles/show-the-evidence.md). A `guess` is not a finding.
 4. A severity a senior reviewer would raise in a real PR.
 
@@ -134,7 +134,7 @@ CRITICAL and HIGH also show why existing guards (validation, types, an upstream 
 | --- | --- |
 | CRITICAL | Data loss, a security hole, or a broken main path as soon as it merges |
 | HIGH | Wrong behavior on a realistic input |
-| MEDIUM | Wrong on an edge case, or makes the next change risky |
+| MEDIUM | Wrong on an edge case a caller reaches, or makes the next change risky |
 | LOW | Advisory |
 
 A finding that passes:
@@ -147,6 +147,8 @@ Check: fake server that commits then times out once; expect exactly one row.
 ```
 
 Dropped: "Consider adding error handling to `upload()`." No line, no trigger, no consequence.
+
+Dropped: "`loadConfig(path)` crashes when `path` is null." Both callers pass a path that argument parsing already checked (`src/cli.ts:31`, `src/server.ts:12`). No caller reaches the trigger.
 
 Zero findings against a stated surface is a complete review; never pad with noise.
 

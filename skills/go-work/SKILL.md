@@ -89,6 +89,7 @@ Land step <n> of the implement spec docs/spec/<slug>.md.
 
 Read the spec once. Follow AGENTS.md; read it only if it is not already in your context. Do exactly step <n>, with the interfaces, data, and tests the spec gives for it. Steps <landed numbers> have landed. Do not redo them or start another step.
 - Do not edit the spec. When the step cannot be done as written (an interface does not fit, a test cannot pass, the step needs a change the spec does not name), stop without committing and say why.
+- Write only the code the step needs, following <absolute path of this skill's principles/defend-the-real-case.md>: no guard for an input no caller passes, and no fallback, retry, option, or layer the spec does not name. An error the spec does not handle propagates.
 - Each test you add follows <absolute path of this skill's principles/test-behavior.md>. Its expected values come from the spec, not from the code.
 - Run the step's Check with its output to <repo root>/.scratch/go-work/<slug>/step-<n>.log. Read only the tail of a failure.
 - Stage only this step's files. Make one commit: an imperative subject under 72 characters, a blank line, then the trailer `Spec-Step: <slug>#<n>`. The subject says what the step changes, in glossary terms, as `technical-writing` gives a commit message.
