@@ -113,6 +113,10 @@
       "skills": ["project", "batman", "rpi"]
     },
     {
+      "path": "principles/defend-the-real-case.md",
+      "skills": ["polaris", "feature-new", "feature-iterate", "to-implement-spec", "architect", "arena", "batman", "go-work", "diff-review", "rpi", "architecture-review", "ui-design"]
+    },
+    {
       "path": "principles/LICENSE",
       "skills": ["project", "polaris", "to-features", "feature-new", "feature-iterate", "prototype", "to-implement-spec", "architect", "arena", "batman", "go-work", "diff-review", "pr", "rpi", "show-me", "code-bugfix", "architecture-review", "ui-design"]
     }

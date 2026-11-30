@@ -22,7 +22,7 @@ A skeptic's or angle's brief names its one finding to refute, or its angle, in p
 
 When two specialists flag one location, keep the higher severity and note the agreement. Findings on different locations are never duplicates.
 
-Every specialist finding is a claim to verify. For each HIGH or CRITICAL claim, start one skeptic whose only task is to refute it against the code, or, without the facility, re-read the cited code this turn yourself. Drop or downgrade a claim that is refuted on direct read, handled elsewhere, consistent by design, or a latent risk labeled as a live bug. Cite the verification path before a claim enters the report.
+Every specialist finding is a claim to verify. For each HIGH or CRITICAL claim, start one skeptic whose only task is to refute it against the code, or, without the facility, re-read the cited code this turn yourself. Drop or downgrade a claim that is refuted on direct read, handled elsewhere, consistent by design, reached by no caller, or a latent risk labeled as a live bug. Cite the verification path before a claim enters the report.
 
 ## Security reviewer
 
@@ -38,7 +38,7 @@ Activate when the diff changes how modules relate: boundaries, public APIs or si
 
 ## Adversarial pass (Deep only)
 
-No persona file. With an agent facility, run the four angles as parallel agents, each blind to the others' findings; otherwise as one more pass after all findings are collected. Each asks how to break the system through this diff:
+No persona file. With an agent facility, run the four angles as parallel agents, each blind to the others' findings; otherwise as one more pass after all findings are collected. Each asks how to break the system through this diff, but only through what the project has: two writers, a deployment, input from outside, or a load it states. An angle with nothing of that kind reports `n/a`. Each finding names the line that makes its case real ([principles/defend-the-real-case.md](../principles/defend-the-real-case.md)).
 
 1. **Assumption violation.** What does this code assume is always true (a format, an order, a range), and what happens when it is not?
 2. **Composition failures.** What breaks when the new code meets the existing system under concurrent load or partial failure?

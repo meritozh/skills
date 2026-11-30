@@ -223,15 +223,16 @@ For a feature with a user interface, after the build and before the review, so t
    Reply with the verdict and sign-off, one line per finding (#<n> [<severity>] <file:line> <title>), and the path of the round file diff-review writes.
    ```
 
-2. Send the findings with the sign-off, then ask one question per finding: **fix** (the code misses the docs), **accept** (the user carries it), or **change the docs** (`feature-iterate`), recommended first. A clean review goes straight to the PR gate, which is its checkpoint.
-3. **Fix.** Record `fix_start=$(git rev-parse HEAD)`. A new `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, naming the accepted findings and the round file:
+2. Send the findings with the sign-off, then ask one question per finding: **fix** (the code misses the docs), **accept** (the user carries it), or **change the docs** (`feature-iterate`), recommended first. When the sign-off lists `removable` items, ask one more multi-select question naming each, recommended all: the code sol added that the docs do not need ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)). A clean review with nothing removable goes straight to the PR gate, which is its checkpoint.
+3. **Fix.** Record `fix_start=$(git rev-parse HEAD)`. A new `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, naming the accepted findings, the chosen removable items, and the round file:
 
    ```text
    Read <absolute path of this skill's directory>/references/worker.md before anything else.
 
-   Fix review findings <numbers> of .scratch/diff-review/<slug>/round-<n>.md in this checkout. For each: write the test that fails on the current code, through the interface a caller uses, run it red, fix the code, run it green. One commit per finding class, an imperative subject under 72 characters. Do not edit docs/.
+   Fix review findings <numbers> of .scratch/diff-review/<slug>/round-<n>.md in this checkout. For each: write the test that fails on the current code, through the interface a caller uses, run it red, fix the code, run it green. Change only what the finding needs. One commit per finding class, an imperative subject under 72 characters. Do not edit docs/.
+   [Removable items only:] Remove <items> from that round file, with the tests that only cover them, and keep every other test green. One commit for all of them.
 
-   Reply with one line per finding: fixed <hash> | could not: <why>, then the check you ran and its exit code.
+   Reply with one line per finding, and one for the removals: fixed <hash> | could not: <why>, then the check you ran and its exit code.
    ```
 
 4. Review again with a new astra job on `<fix_start>..HEAD`, saying it is round 2: diff-review reads the earlier round files and does not report their findings again. When a third round still finds new problems, show diff-review's route verdict, with the premise the fixes keep failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and let the user choose between the docs and a rework.
