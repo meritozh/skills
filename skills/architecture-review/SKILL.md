@@ -1,6 +1,6 @@
 ---
 name: architecture-review
-description: "Review a codebase's architecture across the whole project, typically after a stretch of iterations, against golden rules of good design: the universal rules the project skill writes into AGENTS.md (no spaghetti control flow, clear one-way layering, deep modules, effects at the edges), the repo's own Project rules, and each subsystem's domain rules (reads apart from writes in data processing, one writer per table in a service, one owner per state in a UI client, a small surface in a library). Judged by reading, not by metrics, then for extensibility (where the next likely changes land) and explainability (whether the code answers a newcomer's questions). Writes a self-contained HTML report outside docs/ with ranked directions: one refactor goes to to-implement-spec, a direction that needs features of its own goes to polaris. Use for a periodic whole-codebase review. Not for a diff or PR review, and not for root-cause debugging."
+description: "Review a codebase's architecture across the whole project against golden rules of good design: the universal rules the project skill writes into AGENTS.md (no spaghetti control flow, clear one-way layering, deep modules, effects at the edges, defend only the real case), the repo's own Project rules, and each subsystem's domain rules (reads apart from writes in data processing, one writer per table in a service, one owner per state in a UI client, a small surface in a library). Judged by reading, then for extensibility (where the next likely changes land) and explainability (whether the code answers a newcomer's questions). Lists each guard, fallback, retry, or compatibility path that no one reaches, for removal. Writes a self-contained HTML report outside docs/ with ranked directions: a refactor goes to to-implement-spec, a direction that needs features goes to polaris. Use for a periodic whole-codebase review, or to find over-defense and over-design (过度防御, 过度设计). Not for a diff, a PR, or debugging."
 disable-model-invocation: true
 ---
 
@@ -57,7 +57,9 @@ A monorepo or multi-repo adds the contracts between packages or repos. A domain 
 
 Read the whole codebase at module and import level. Read function by function where a break costs most: the entry paths, the core every feature passes through, the code that changes most ([references/tools.md](references/tools.md)), and anything a claim from step 2 names. Say in the report which modules were read closely and which were skimmed.
 
-With subagents, send the wide reading to them ([principles/guard-the-context.md](principles/guard-the-context.md)): one per subsystem or package, on the facts row of [references/models.md](references/models.md), whose brief starts with `Read <absolute path of this skill's directory>/references/worker.md before anything else.`, names its paths and a report file `<run>/<subsystem>.md` for its modules, imports, and entry points, and asks for a reply of the places worth reading closely, each with file and line, and the path. Open a report when a finding rests on it. The judgment in steps 5 and 6 stays in the main thread.
+With subagents, send the wide reading to them ([principles/guard-the-context.md](principles/guard-the-context.md)): one per subsystem or package, on the facts row of [references/models.md](references/models.md), whose brief starts with `Read <absolute path of this skill's directory>/references/worker.md before anything else.`, names its paths and a report file `<run>/<subsystem>.md` for its modules, imports, entry points, and defenses, and asks for a reply of the places worth reading closely, each with file and line, and the path. Open a report when a finding rests on it. The judgment in steps 5 and 6 stays in the main thread.
+
+**Defenses.** Run the Defenses pointers in [references/tools.md](references/tools.md) over the whole codebase, and note every guard, catch, fallback, retry, option, compatibility path, and platform branch on the paths read closely. For each, find the case it answers and who reaches it, as [principles/defend-the-real-case.md](principles/defend-the-real-case.md) says: the caller or entry point (`file:line`) that delivers the case, the user action, the platform, or the older data that needs it; or `none found`, with where you looked. With subagents, each one does this for its own paths, one line per defense in its report file. Take the platforms the project ships on, and its Project status, from `AGENTS.md`, the README, and the build or bundle config. When nothing states the platforms, say so in the report, treat a platform branch as reached, and name `project` to write the platforms down.
 
 ## 5. Read against the rules
 
@@ -75,6 +77,7 @@ What is not a finding:
 - A shape listed under the domain's *Not a break here*.
 - A style no rule states. That is `taste`.
 - "This module is complex": no rule, place, or direction.
+- A defense for a case the project has: data an older release wrote, under `release-solo` or `release`; a deletion path; input from outside; a platform it ships on.
 
 ## 6. Extensibility and explainability
 
@@ -92,7 +95,8 @@ Each finding takes one direction. When more than one fits, Delete first, then Me
 
 | Direction | When |
 | --- | --- |
-| Delete | A pass-through, an abstraction with one use, or generality nothing composes |
+| Delete | A pass-through, an abstraction with one use, generality nothing composes, or a defense for a case no one reaches |
+| Lower | A real case answered by a mechanism (a retry, a fallback, a quarantine, a compatibility path) where a lower rung of [principles/defend-the-real-case.md](principles/defend-the-real-case.md) holds: a refusal, a narrower path, or a known limit |
 | Straighten | Control flow hides what happens: flatten the nesting, guard then happy path, one place per outcome |
 | Split | One module or function does two jobs: a read and a write, a decision and an effect, two layers |
 | Move | Code sits in the wrong layer, or away from the data it changes |
@@ -121,6 +125,22 @@ Check:      re-read jobs/nightly: the read stage has no write; orders_daily has 
 
 Rank the directions by what the next likely change needs (an item that unblocks a change from step 6 first), then by how central the break is (entry path or core before a leaf), then how widespread, then what must land first. The ranking is an order, not a plan: no dates, owners, estimates, or phases. The review names the direction, not the interface. The item the user picks goes to `to-implement-spec` as a refactor. A direction that needs features of its own goes to `polaris` as an architecture goal.
 
+A defense judged Delete or Lower is a row, not a finding: one per place, with an id (`D1`, `D2`, ...), in the 可删除的防御 table. Delete rows come first, then Lower, each group ordered by the code it removes. The ranked list carries the table as one item. Rows the user picks go on together: Delete rows to `to-implement-spec` as one refactor (`Feature: none`, since no one meets the case), and Lower rows to `feature-iterate`, since a user who meets the case gets a different answer.
+
+```
+D1  src/store/open.ts:18  checks that dbPath is not empty, and falls back to ./data.db
+Guards:     an empty database path
+Reached by: none found: the only caller (src/main.ts:9) passes config.dbPath,
+            which the config schema requires to be non-empty (src/config/schema.ts:14)
+Direction:  delete
+
+D4  src/config/load.ts:52  falls back to the defaults when the config file is not valid JSON
+Guards:     a config file that does not parse
+Reached by: a user editing the file by hand, as README.md:40 tells them to;
+            the fallback hides their typo and runs with settings they did not choose
+Direction:  lower to a refusal: stop with the parse error and the file's path
+```
+
 ## Report
 
 Write one self-contained HTML file: inline CSS, no external fonts or scripts. Give each finding an id (`F1`, `F2`, ...), linked from the summary and the ranked list. Long code excerpts go in `<details>`.
@@ -131,19 +151,21 @@ Match the section structure below. Subsection titles name this codebase.
    - 规则核对表: rules as rows, subsystems as columns; each cell holds, bends, or broken, with the finding id.
    - 扩展性与可解释性一句话: for each subsystem that matters, one line on how it takes its next change and one on whether a reader can explain it.
    - 最优先事项: the first findings, each with its rule, direction, and check.
+   - 可删除的防御: the count of Delete and Lower rows, and the first three.
 2. **项目全景**
    - 产品目标与当前能力.
    - 子系统与所属领域: each subsystem's domain and the evidence for it.
    - 声明的分层与实际依赖: written and inferred claims beside the dependencies actually found.
    - 代码规模与精读范围: what was read closely and what skimmed, and any size or change count with what it counts.
 3. **规则逐条核对.** One part per rule that applies: where it holds, where it bends and why, where it is broken, with file and line.
-4. **扩展性与可解释性**
+4. **可删除的防御.** The D rows as one table: id, place, what it guards, who reaches it (or `none found`, with where it was looked for), and direction. Below it, one line per kind of defense kept because the project has its case, such as "reads of the v1 library format: release, users have v1 libraries", so the reader sees it was checked. When the platforms the project ships on are not written down, say so here.
+5. **扩展性与可解释性**
    - 下一步改动会落在哪: each likely change from step 6, where it lands today, what stands in its way, and what to change first.
    - 代码能否自己解释: each reader's question from step 6, how the code answers it today, and what would make it answer by itself.
-5. **子系统详评.** One part per subsystem: its domain, the rules that matter most to it, the judgment, and its findings.
-6. **改进方向排序.** Each item with its finding ids, rule, direction, check, and any `Encode:` proposal, in rank order.
-7. **未采纳的 taste.** Styles the reviewer would prefer that no rule states, for the user to adopt or ignore.
-8. **方法与证据.** The commit from step 1, the rules used and where each came from (including whether the repo's `AGENTS.md` carries the universal rules), and the claims list.
+6. **子系统详评.** One part per subsystem: its domain, the rules that matter most to it, the judgment, and its findings.
+7. **改进方向排序.** Each item with its finding ids, rule, direction, check, and any `Encode:` proposal, in rank order.
+8. **未采纳的 taste.** Styles the reviewer would prefer that no rule states, for the user to adopt or ignore.
+9. **方法与证据.** The commit from step 1, the rules used and where each came from (including whether the repo's `AGENTS.md` carries the universal rules), and the claims list.
 
 Skip a subsection only when it does not apply, and say why.
 
