@@ -211,7 +211,9 @@ Not objections:
 - What the doc's form leaves out: a plan in a feature doc, or a decision in a spec that the feature doc already records.
 - How to build it, raised against a feature doc. What a feature does, raised against a goal.
 - A case a `Not this` line already excludes, unless the exclusion breaks something.
-- A case that only a user, entry point, load, or concurrency the project does not have can reach, or that needs two independent failures at once.
+- A case that only a user, entry point, load, or concurrency the project does not have can reach, or that needs two independent failures at once, the code paused at a chosen line, or another program changing the files at a chosen moment.
+- A case that needs state the doc's target does not include, such as books already in the library, for a first import into an empty one.
+- In a later battle, a new minor or major against a line that answers an earlier objection. Only a blocker there is raised.
 - A feature or step the prosecutor would like to add.
 - Preferring a rejected option.
 

@@ -55,7 +55,7 @@ Before judging, fill [references/project-context.md](references/project-context.
 | Standard | 100 to 500 lines, or 6 to 10 files | you, plus specialists whose trigger matches |
 | Deep | over 500 lines, over 10 files, or auth, payments, or data mutation | you, all specialists, and the adversarial pass |
 
-State the depth (size from `git diff --shortstat`). "全部", "deep", "深入", or "仔细" means full coverage of the frozen list regardless of size.
+State the depth (size from `git diff --shortstat`). "全部", "deep", "深入", or "仔细" means full coverage of the frozen list regardless of size. From the second round, which checks fixes (step 9), the depth is Standard at most, with no adversarial pass.
 
 Static content (version strings, dates, one-for-one copy or locale changes) stays Quick at any size: read every line back and grep for consistency. Escalate when logic, generation rules, or user-facing meaning changes.
 
@@ -150,6 +150,8 @@ Dropped: "Consider adding error handling to `upload()`." No line, no trigger, no
 
 Dropped: "`loadConfig(path)` crashes when `path` is null." Both callers pass a path that argument parsing already checked (`src/cli.ts:31`, `src/server.ts:12`). No caller reaches the trigger.
 
+Dropped: "`scan()` keeps a stale entry when the storage directory is replaced before its callback returns." Reaching it needs the scan paused at a chosen line while another program swaps the directory. No user action gets there.
+
 Zero findings against a stated surface is a complete review; never pad with noise.
 
 ### Shape
@@ -158,7 +160,19 @@ Open with the verdict and the base..head reviewed. Then findings by bug class, h
 
 An invariant the diff adds that the docs do not hold yet is doc debt. Updating `AGENTS.md` is `project`.
 
-Write each round's report, findings and sign-off, to `.scratch/diff-review/<slug>/round-<n>.md`. A first round removes older `round-*.md` files there. From the second round, review only the new diff, read the earlier round files for what was already reported (a fresh agent, such as an `rpi` astra job, has no other record), and never re-report a finding already reported. Delete the directory once the branch merges.
+Write each round's report, findings and sign-off, to `.scratch/diff-review/<slug>/round-<n>.md`. A first round removes older `round-*.md` files there. Delete the directory once the branch merges.
+
+From the second round, the review checks the fixes ([principles/cap-the-loop.md](principles/cap-the-loop.md)):
+
+- Review only the new diff. Read the earlier round files for what was already reported (a fresh agent, such as an `rpi` astra job, has no other record), and never re-report a finding.
+- For each fix, check that it closes its finding, with a test that fails without it, and that the main path still works.
+- Raise a new finding only when it is CRITICAL, or when the fixes broke something that worked before them. Every other case the fix code reaches goes to `risks`, one line each.
+- List what the fixes added, and report each addition that no finding's ruling asked for under `removable`, naming the finding it answers. Removing it leaves that finding as a known limit ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
+
+  ```bash
+  git diff --name-status --diff-filter=A <base-sha>..HEAD
+  git diff <base-sha>..HEAD | rg '^\+\s*(export\s+|pub(\(\w+\))?\s+)?(struct|enum|trait|class|interface|type|mod|module)\b'
+  ```
 
 - A class that returns in a second round: suggest the structural fix at its source ([principles/encode-lessons.md](principles/encode-lessons.md)).
 - A third round that still finds new problems goes back to the step 5 route verdict, which names the premise the fixes keep failing on, written down and tested first ([principles/attack-the-premise.md](principles/attack-the-premise.md)).
@@ -172,6 +186,7 @@ size:          N files (+X -Y), depth quick / standard / deep
 risk:          none / <paths>: human review needed
 scope:         on target / drift: <what> / incomplete: <what>
 removable:     none / <what>
+risks:         none / <one line per real case left as a known limit>
 user-visible:  none / <entry, UI, copy, or behavior changed>
 findings:      N critical, N high, N medium, N low; N pre-existing
 sibling sweep: N sites checked / not applicable
