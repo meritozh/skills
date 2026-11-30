@@ -11,6 +11,7 @@ Pick the model for an agent by what its job produces:
 | A judgment: objections, a review, a score, a walkthrough | `gpt-6.2-astra`, or `claude-opus-5-5` when astra made what is judged | `xhigh` |
 
 - A skill does its own work in the session that runs it. This table picks a model only where a skill starts an agent.
+- What a session on astra wrote, such as the docs of an `rpi` conductor running on astra, is astra's work.
 - A coordinator, an agent that starts other agents, takes the row of what it coordinates: a `go-work` run is code, a `diff-review` run is a judgment.
 - A skill that needs seats on different models, such as `arena`, says so where it seats them.
 

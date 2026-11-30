@@ -26,7 +26,7 @@ Each phase writes one doc, which holds its settled answers and open questions. T
 ## Roles
 
 - **The conductor** (this session) talks with the user, writes the docs with the phase skills, and defends in a battle. It keeps the conclusions the children report, checked against git, and never reads code diffs or build logs ([principles/guard-the-context.md](principles/guard-the-context.md)).
-- **The children** are T3 Code child agents. **astra** prosecutes a doc (batman), checks the built screens (ui-design), and reviews the result (diff-review). **sol** builds a spec (go-work) and fixes accepted findings. An agent a stage skill in this session would start, such as a feature skill's research agents or ui-design's concept agents and reviewer, also runs as a child, on its row in models.md, with that skill's brief. Each job is a new `delegate_task`. Its brief starts with `Read <absolute path of this skill's directory>/references/worker.md before anything else.`, then holds paths and the job, and nothing of this conversation, not even its intent.
+- **The children** are T3 Code child agents. **astra** prosecutes a doc (batman; `claude-opus-5-5` does when this session runs on astra), checks the built screens (ui-design), and reviews the result (diff-review). **sol** builds a spec (go-work) and fixes accepted findings. An agent a stage skill in this session would start, such as a feature skill's research agents or ui-design's concept agents and reviewer, also runs as a child, on its row in models.md, with that skill's brief. Each job is a new `delegate_task`. Its brief starts with `Read <absolute path of this skill's directory>/references/worker.md before anything else.`, then holds paths and the job, and nothing of this conversation, not even its intent.
 - **The user** answers the deciding skills' questions, rules on every objection and finding, and confirms every move between stages.
 
 ## Stage skills
@@ -102,16 +102,16 @@ Take a goal's feature lines one at a time, in `After` order, each from its featu
 
 ## Battle
 
-Run `batman` with astra as the prosecutor:
+Run `batman` with a prosecutor on the judgment row of [references/models.md](references/models.md). This session writes the docs, so when it runs on astra, the prosecutor is `claude-opus-5-5`, and otherwise astra, so that the judge and the author are never the same model.
 
 1. **Pin the doc.** `git hash-object <doc>`. The doc may be uncommitted. Its battle number is the ledger's count for this doc plus one.
-2. **Prosecute.** `delegate_task` with the astra target, `role: "review"`, `isolation: "shared"`, `title: "batman: <doc>"`, and batman's prosecutor brief (batman step 2) as the task, with the absolute path of batman's `references/prosecution.md` and batman's report file. Then follow the `next` it returns. Do not poll.
+2. **Prosecute.** `delegate_task` with the prosecutor's target, `role: "review"`, `isolation: "shared"`, `title: "batman: <doc>"`, and batman's prosecutor brief (batman step 2) as the task, with the absolute path of batman's `references/prosecution.md` and batman's report file. Then follow the `next` it returns. Do not poll.
 3. **Defend** every objection in one pass, as batman step 4 says.
-4. **Press.** A new `delegate_task` with batman step 5's press brief, and nothing else. One press round.
+4. **Press.** A new `delegate_task` on the prosecutor's model, with batman step 5's press brief, and nothing else. One press round.
 5. **Rule.** Send the ruling turn in batman's Output shape, then ask for the rulings as batman step 6 says. A battle with nothing to rule still ends at its checkpoint, which shows the verdict.
 6. **Apply** as batman step 7 says.
 
-A battle after a doc changed attacks only the changed lines: the brief names them with their line numbers, and lists the objections already refuted or overruled, which it must not raise again.
+A battle after a doc changed attacks only the changed lines, with batman's later-battle line in the brief. It names three sets, from the last battle's record and the back edges since: the lines that answer an earlier objection, which the prosecutor only checks and raises nothing new against below a blocker; the lines a back edge changed, which it battles in full; and the objections already refuted or overruled, which it must not raise again.
 
 Each doc gets three battles at most in the whole run, counting every battle a back edge starts ([principles/cap-the-loop.md](principles/cap-the-loop.md)). No design is perfect, and a doc battled until nothing is left never ships. The third battle is the last, and its brief says so. The user rules once on what it leaves, as batman step 8 says: fix with no further battle, carry as a risk, or rework. A third battle that still finds new blockers recommends rework: write down the premise the doc keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and go back to the skill that wrote it with that premise. After that, a `⚔` on the doc is skipped: its checkpoint says the cap is reached, and the lines changed since the third battle go to the [build gate](#build-gate) as unbattled.
 
@@ -223,19 +223,21 @@ For a feature with a user interface, after the build and before the review, so t
    Reply with the verdict and sign-off, one line per finding (#<n> [<severity>] <file:line> <title>), and the path of the round file diff-review writes.
    ```
 
-2. Send the findings with the sign-off, then ask one question per finding: **fix** (the code misses the docs), **accept** (the user carries it), or **change the docs** (`feature-iterate`), recommended first. When the sign-off lists `removable` items, ask one more multi-select question naming each, recommended all: the code sol added that the docs do not need ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)). A clean review with nothing removable goes straight to the PR gate, which is its checkpoint.
+2. Send the findings with the sign-off, then ask one question per finding: **fix** (the code misses the docs), **accept** (the user carries it), or **change the docs** (`feature-iterate`), recommended first. A MEDIUM or LOW finding on a case the docs do not decide recommends accept, as a known limit, unless it would lose or expose the user's data ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)). When the sign-off lists `removable` items, ask one more multi-select question naming each, recommended all: the code sol added that the docs do not need ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)). A clean review with nothing removable goes straight to the PR gate, which is its checkpoint.
 3. **Fix.** Record `fix_start=$(git rev-parse HEAD)`. A new `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, naming the accepted findings, the chosen removable items, and the round file:
 
    ```text
    Read <absolute path of this skill's directory>/references/worker.md before anything else.
 
-   Fix review findings <numbers> of .scratch/diff-review/<slug>/round-<n>.md in this checkout. For each: write the test that fails on the current code, through the interface a caller uses, run it red, fix the code, run it green. Change only what the finding needs. One commit per finding class, an imperative subject under 72 characters. Do not edit docs/.
+   Fix review findings <numbers> of .scratch/diff-review/<slug>/round-<n>.md in this checkout. For each: write the test that fails on the current code, through the interface a caller uses, run it red, fix the code, run it green. Change only what the finding needs, on the lowest rung of the ladder in <absolute path of this skill's principles/defend-the-real-case.md>: a refusal, a narrower path, or a change in place. Add no type, state, stored field, module, migration, retry, or compatibility path. When a finding needs one, leave it unfixed. One commit per finding class, an imperative subject under 72 characters. Do not edit docs/.
    [Removable items only:] Remove <items> from that round file, with the tests that only cover them, and keep every other test green. One commit for all of them.
 
-   Reply with one line per finding, and one for the removals: fixed <hash> | could not: <why>, then the check you ran and its exit code.
+   Reply with one line per finding, and one for the removals: fixed <hash> | could not: <why> | needs design: <what it needs, and why nothing smaller holds>, then the check you ran and its exit code.
    ```
 
-4. Review again with a new astra job on `<fix_start>..HEAD`, saying it is round 2: diff-review reads the earlier round files and does not report their findings again. When a third round still finds new problems, show diff-review's route verdict, with the premise the fixes keep failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and let the user choose between the docs and a rework.
+   A `needs design` finding goes to the next checkpoint, which asks: **accept** it as a known limit (recommended), or **change the docs**, as the last row of [Back edges](#back-edges) says.
+
+4. Review again with a new astra job on `<fix_start>..HEAD`, saying it is round 2: diff-review checks each fix against the earlier round files, and raises a new finding only when it is CRITICAL or the fixes broke something that worked. When a third round still finds new problems, show diff-review's route verdict, with the premise the fixes keep failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and let the user choose between the docs and a rework.
 
 ## PR gate
 

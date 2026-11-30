@@ -46,3 +46,19 @@ git log --since='1 year ago' --no-merges --format= --name-only | grep -v '^$' \
 ```
 
 Read these closely first.
+
+## Defenses
+
+Candidates for the rule "Defend only the real case". Each hit is a place to read, not a finding: most are fine.
+
+```bash
+# errors swallowed or turned into a default
+rg -n -U -e 'catch\s*(\([^)]*\))?\s*\{\s*\}' -e '\.catch\(\s*\(\)\s*=>' -e 'except[^:\n]*:\s*(pass|return None)' \
+  -e 'unwrap_or_default\(\)' -e 'let _ = ' -e 'if err != nil \{\s*return nil' <src-dir>
+# retries, fallbacks, and compatibility paths
+rg -n -i -e 'retr(y|ies)' -e 'fallback' -e 'backoff' -e 'legacy' -e 'compat' -e 'deprecat' <src-dir>
+# platform branches
+rg -n -e 'cfg\((target_os|windows|unix)' -e 'process\.platform' -e 'sys\.platform' -e 'runtime\.GOOS' <src-dir>
+```
+
+For options: list the config keys and flags, then `rg -n -w '<key>' .` for each. A key that nothing sets but its default is a candidate.
