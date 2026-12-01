@@ -17,7 +17,7 @@ Status: draft
 
 ## Signal
 
-<One or two sentences: what a named person observes, and where, when the goal is reached. A number when one exists.>
+<One or two sentences: what a named person observes, and where, when the goal is reached. A number only when the user gave one or the project's rules state it.>
 
 ## Route
 

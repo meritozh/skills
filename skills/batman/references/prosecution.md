@@ -85,7 +85,7 @@ Every line says one thing a builder can build and someone can check.
 ### Goal
 
 - The goal is an outcome for a user or the project, not a thing to build ("Ship a plugin API" is a part).
-- The signal is something a named person could observe, somewhere they look, with a number when one exists. An unobservable signal is a blocker.
+- The signal is something a named person could observe, somewhere they look. An unobservable signal is a blocker. Do not ask for a number, a repeat count, or a way to measure that the user did not give.
 
 ### Route
 
