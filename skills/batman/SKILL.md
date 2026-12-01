@@ -80,7 +80,7 @@ You did not write it, and you have not seen the conversation that did. Read it a
 Read <absolute path of this skill's references/prosecution.md> and follow it: read the doc whole, read what it must agree with and the code its claims lean on, work every lens for its kind, and raise each objection that passes the gate, in its format, blockers first.
 [Spec with landed steps only:] Steps <numbers> have landed. Battle only the other steps and the interfaces they use.
 [Later battle only:] This is battle <n>. Lines <numbers> answer objections <#…> of battle <k>: check only that each closes its objection, and raise a new objection against them only as a blocker. Battle lines <numbers> in full. Do not raise again: <objections refuted or overruled>.
-[Last battle only:] This is the last battle of this doc. Raise <blockers and majors | blockers> only.
+[Third battle only:] This is the last battle of this doc. Raise blockers and majors only.
 Do not edit any file. Do not soften an objection to be fair, and do not add a weak one to look strict.
 
 Write the objections, then the lenses line, to .scratch/batman/<kind>-<slug>/prosecution-<battle>.md.
