@@ -44,7 +44,9 @@ Each feature line spends these, counted in the ledger ([principles/cap-the-loop.
 | Review | One round, then one round that verifies the fixes |
 | Run time | Four hours for a feature line, one hour for a parity row, from its first doc or job to its sign-off, not counting time spent waiting for the user |
 
-When a budget runs out, nothing runs again. The next checkpoint offers `Ship what works (Recommended)`, `Cut scope`, and `Stop`, and lists what is left as risks the user carries.
+When a budget runs out, nothing runs again. The next checkpoint offers `Ship what works (Recommended)`, `Cut scope`, and `Stop`, and lists what is left as risks the user carries. Shipping what works keeps what the line built and moves on: to the next feature line or parity group, or to the [PR gate](#pr-gate) after the last.
+
+Each run has one branch and one PR: a goal and a parity table too, however many feature lines or groups they hold.
 
 ## Checkpoints
 
@@ -57,9 +59,9 @@ The run moves on its own and says each move in one ledger line. It stops for the
 - each screen's sign-off;
 - a back edge, which changes the scope;
 - a budget that ran out;
-- the PR gate, and after the PR, the next feature line or parity group.
+- the PR gate, once, after the run's last feature line or parity group.
 
-Everything else, such as starting a battle, applying an agreed fix, moving from a doc to the next stage, starting the build, or sending accepted findings to sol, happens without a question.
+Everything else, such as starting a battle, applying an agreed fix, moving from a doc to the next stage, starting the build, sending accepted findings to sol, or starting the next feature line or parity group, happens without a question.
 
 ## Setup
 
@@ -78,19 +80,23 @@ Everything else, such as starting a battle, applying an agreed fix, moving from 
    | The repo shows | Start at |
    | --- | --- |
    | Nothing for this work | [Route](#route) |
-   | A `parity.md` with rows not signed off | the next [parity](#parity) row |
    | The user asks to work from the notes | `note` digest; each note picked becomes a route |
+   | A `parity.md` whose rows are all signed off and whose groups are all reviewed | the [PR gate](#pr-gate) |
+   | A `parity.md` | its first row not signed off, else its first group not reviewed |
    | A goal or feature doc with `Status: draft` | its skill, to settle its open questions |
    | An active goal with no `## Features` | `to-features` |
-   | An active goal with a feature line not yet decided | that line's `feature-new` or `feature-iterate` |
+   | An active goal that the ledger shows unbattled | its [battle](#battle) |
+   | An active goal whose feature lines the ledger shows all reviewed or cut | the [PR gate](#pr-gate) |
+   | An active goal | its first feature line, in `After` order, that the ledger does not show reviewed or cut: an undecided line goes to its `feature-new` or `feature-iterate`, a decided one to the rows below |
    | A feature doc `decided` that the ledger shows unbattled | its [battle](#battle) |
-   | A feature doc `decided` whose feature has a user interface, and no `docs/design/<slug>.md` | [design](#design) |
+   | A feature doc `decided` whose feature has a user interface, with no `docs/design/<slug>.md`, or with a ledger `design` line at another feature doc hash | [design](#design), for the screens the change reaches; with none reached, record the new hash and take the next row |
    | A feature doc `decided`, no open spec | `to-implement-spec` |
    | A spec with `Feature: none` that the ledger shows unbattled | its battle |
    | An open spec | the [build](#build), which resumes `go-work` |
    | A spec archived by commits not yet reviewed | the [visual check](#visual-check) for a feature with a user interface whose screens are not signed off, else [review](#review) |
+   | A feature or technical change whose review is done | the [PR gate](#pr-gate) |
 
-   Take the row that fits and say which in one line. Then read the ledger, `.scratch/rpi/<slug>/state.md`, for budgets spent, rulings, and accepted risks; where it disagrees with the repo, the repo wins.
+   Take the first row that fits, from the top, and say which in one line. Then read the ledger, `.scratch/rpi/<slug>/state.md`, for budgets spent, rulings, and accepted risks; where it disagrees with the repo, the repo wins.
 
 ## Route
 
@@ -110,20 +116,20 @@ parity            table ─► per row: sol builds ─► opus compares ─► s
                                                                                                    ▼
 feature           feature doc ─► ⚔ ─► design ─► spec (≤6 steps) ─► sol go-work                    review 1 + verify ─► PR
                                                   ─► opus compares ─► sol fixes once ─► you sign off ─┘
-goal              polaris ─► to-features ─► ⚔ goal ─► one feature line at a time
+goal              polaris ─► to-features ─► ⚔ goal ─► each feature line to its review ─► one PR
 technical change  spec ─► ⚔ ─► sol go-work ─► review 1 + verify ─► PR
 ```
 
 `⚔` is the line's one [battle](#battle). [Back edges](#back-edges) say where each failure goes. A [prototype](#prototype) can answer a question in the feature route that only a run can settle.
 
-Take a goal's feature lines one at a time, in `After` order, each to its PR. After a PR, the checkpoint offers the next line.
+Take a goal's feature lines one at a time, in `After` order, on the goal's one branch. Each line goes from its feature doc to its review; then the next line starts, without a question. After the last line, the goal gets one [PR gate](#pr-gate).
 
 ## Parity
 
 Behavior that exists is built from one table, a row at a time, with no feature doc, spec, or battle.
 
 1. **The table.** Read the reference: the report, the old code at its tag (`git show <tag>:<path>`), its screenshots. Write `.scratch/rpi/<slug>/parity.md` with one row per screen or flow, in the order a user meets them: what the reference does there, quoted with its source; the current code's components and tokens that will carry it; and any difference the current stack forces. What the reference never did is not a row. Send the table, then ask once: `Build these rows in this order (Recommended)`, `Change rows`, `Stop`. The answer is the scope.
-2. **The branch.** On the default branch, `git switch -c <slug>`, and record `start=$(git rev-parse HEAD)`.
+2. **The branch.** On the default branch, `git switch -c <slug>`. Every row and group of the table goes on this branch.
 3. **Reference images.** For each row, the image the screen must match, in `.scratch/rpi/<slug>/reference/<row>.png`: the reference's own screenshot, or one taken by running the reference at its tag in a temporary worktree under `$TMPDIR`, for its layout, with `docs/design/DESIGN.md` for the current look. Only a row that neither gives gets a mockup from `ui-design` in the current look, rendered at the app's default window size.
 4. **Build a row.** `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "parity <row>: <slug>"`:
 
@@ -138,7 +144,7 @@ Behavior that exists is built from one table, a row at a time, with no feature d
 5. **Compare, fix once, sign off** as the [visual check](#visual-check) says, with the row's reference image.
 6. **A `needs design` row** goes to the user: build it as a feature line through [Route](#route), or drop it into the table's `Not this` list.
 
-Group the rows a user can use together, five at most, and take each group through [review](#review) and the [PR gate](#pr-gate). The next group starts on a new branch from the default branch once the PR is open.
+Group the rows a user can use together, five at most. Before a group's first row, record `start=$(git rev-parse HEAD)`; after its last row is signed off, take the group through [review](#review) on `<start>..HEAD`. The next group starts on the same branch, without a question. After the last group, the table gets one [PR gate](#pr-gate).
 
 ## Battle
 
@@ -164,9 +170,12 @@ When a stage skill's question in the feature route is one only a run can settle,
 
 For a feature whose doc names a screen, a page, or a component the user sees, after its battle:
 
-1. Run `ui-design` in this session, with the feature's slug as its task name and the feature doc as its brief. It settles the direction only: step 1 of its light path, or its side-by-side comparison when the user wants to compare directions, shown with `html_preview`. It writes no product code here.
-2. It writes `docs/design/<slug>.md`, short, and renders each screen of the mockup at the app's default window size to `docs/design/<slug>/<screen>.png`. These images are the reference the built screens must match.
-3. Send the images inline, as Markdown images with absolute paths, and ask once: `This is how it should look (Recommended)`, `Change something`, `Stop`. This is the user's sign-off on the direction.
+1. **Direction.** Run `ui-design` in this session, with the feature's slug as its task name and the feature doc as its brief. Settle the direction with step 1 of its light path, or with its side-by-side comparison when the user wants to compare directions, shown with `html_preview`. Write `docs/design/<slug>.md`, short.
+2. **Mockup.** Draw each screen the doc names as a static page, `docs/design/<slug>/index.html`, in the project's tokens and components from `docs/design/DESIGN.md`, with realistic mock data. It is a picture, not product code.
+3. **Reference images.** Shoot each screen with ui-design's `scripts/shoot.mjs` at the app's default window size (`--size <width>x<height>`), with `--steps` for a screen behind an action, and save each as `docs/design/<slug>/<screen>.png`. These images are the reference the built screens must match. The ledger's `design` line records `git hash-object docs/feature/<slug>.md` at this moment.
+4. **Sign-off.** Send the images inline, as Markdown images with absolute paths, and ask once: `This is how it should look (Recommended)`, `Change something`, `Stop`.
+
+A run again for a changed feature doc redraws and reshoots only the screens the change reaches.
 
 ## Back edges
 
@@ -188,14 +197,14 @@ When a stage fails, the checkpoint recommends going back to the doc that must ch
 | A review finding: the code misses the docs | [sol fix](#review) | the verify round |
 | A review finding, or a `needs design` reply: the docs are wrong | `feature-iterate`, which takes a new spec for the change | from there, as a new feature line |
 
-A stage that runs again changes only what the failure touched.
+A stage that runs again changes only what the failure touched. A `feature-iterate` that changes what a screen shows runs [design](#design) again for that screen before `to-implement-spec`, so the visual check compares against the new reference image.
 
 ## Build
 
 When the feature doc and its design are settled and the spec is written (`Feature:` hash equal to `git hash-object docs/feature/<slug>.md`; a spec with `Feature: none` has no hash, and its battle is done):
 
 1. **Ask first only** when the spec migrates stored data under `release-solo` or `release`, or when a battle left an `overruled` objection: name it, and ask `Build (Recommended)`, `Change a doc first`, `Stop`. Otherwise say in one line that the build starts.
-2. On the default branch, `git switch -c <slug>`.
+2. On the default branch, `git switch -c <slug>`. A goal's first feature line creates the branch with the goal's slug; every later line stays on it.
 3. Commit the goal, the feature doc, the design docs under `docs/design/`, the spec, `docs/GLOSSARY.md`, and `docs/NOTES.md`, whichever changed, as one docs commit. Stage only those paths. Record `start=$(git rev-parse HEAD)`.
 4. `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "go-work: <slug>"`:
 
@@ -205,22 +214,23 @@ When the feature doc and its design are settled and the spec is written (`Featur
    $go-work <slug>
 
    You are the coordinator of this run. The spec, the feature doc, and the glossary are committed. When a step is blocked, finish the steps already running, stop, and report why. A check only a person can make goes on the sign-off list; it never blocks a step.
+   [A feature with screens only:] When every step has landed, run the app and screenshot each screen that has a reference image in docs/design/<slug>/, at the app's default window size, in the state its reference shows, into .scratch/rpi/<slug>/shots/<screen>.png. A screen you cannot reach goes on the sign-off list.
 
-   Reply in three lines: done | blocked at step <n>: <why>; the final check and its exit code; the sign-off list.
+   Reply in four lines: done | blocked at step <n>: <why>; the final check and its exit code; the sign-off list; the screenshot paths.
    ```
 
 5. Check the report against git ([principles/prove-it-works.md](principles/prove-it-works.md)): `git log --format='%h %s %(trailers:key=Spec-Step,valueonly)' <start>..HEAD`, and whether the spec moved to `docs/spec/archived/`. A blocked step goes to [Back edges](#back-edges).
 
 ## Visual check
 
-For each screen of a feature with a user interface, and for each parity row:
+For each screen of a feature with a user interface, and for each parity row. The screenshots come from the build's reply or the parity row's reply; a screen with none goes to the user's sign-off with its reference image only, and the checkpoint says so.
 
 1. **Compare.** `delegate_task` to `claude-opus-5-5`, `role: "review"`, `isolation: "shared"`, `title: "screen check: <screen>"`:
 
    ```text
    Read <absolute path of this skill's directory>/references/worker.md before anything else.
 
-   Use the ui-design skill, review only (references/task-review.md), with the reference-image rule of its references/visual-review.md. Compare the built screen in <screenshot paths> with its reference image <path>, under docs/design/DESIGN.md. Take a screenshot again only when one is missing. List each place the screen departs from the reference: an edge off the grid, two controls of one kind styled differently, text and controls in one row off one baseline, a part of the reference missing. No score. Write the list to .scratch/rpi/<slug>/check-<screen>.md.
+   Use the ui-design skill, review only (references/task-review.md), with the reference-image rule of its references/visual-review.md. Compare the built screen in <screenshot paths> with its reference image <path>, under docs/design/DESIGN.md. List each place the screen departs from the reference: an edge off the grid, two controls of one kind styled differently, text and controls in one row off one baseline, a part of the reference missing. No score. Write the list to .scratch/rpi/<slug>/check-<screen>.md.
 
    Reply with one line per deviation (#<n> <where>: <what differs>), and the path.
    ```
@@ -269,7 +279,7 @@ Once per feature line or parity group, after its screens are signed off:
 
 ## PR gate
 
-Send `git log --oneline <start>..HEAD`, the screens signed off, the review verdict, and the risks the user carries: accepted findings, `needs design` items, lines changed after a battle, and budgets that ran out. Then ask one question, `PR`: `Write, push, and open it (Recommended)`, `Write it only`, `Stop`. Run `pr`, which calls `show-me` for the Summary. Push and open only on the first answer. Never force-push or merge.
+Once per run, after its last feature line or parity group. Send `git log --oneline <default branch>..HEAD`, the feature lines or parity rows landed and those cut, the screens signed off, each review's verdict, and the risks the user carries: accepted findings, `needs design` items, lines changed after a battle, and budgets that ran out. Then ask one question, `PR`: `Write, push, and open it (Recommended)`, `Write it only`, `Stop`. Run `pr`, which calls `show-me` for the Summary. Push and open only on the first answer. Never force-push or merge.
 
 ## Ledger
 
@@ -279,14 +289,14 @@ End every turn that moves the run with the ledger, and write the same lines to `
 rpi · <slug> · route: parity | feature | goal | technical · landed 1/15
 line     <the feature line or parity group> · started <date time> · run time 2h10m of 4h
 battle   docs/feature/<slug>.md ⚔ holds after fixes @ <short hash>
-design   docs/design/<slug>.md, 3 reference images, signed off
+design   docs/design/<slug>.md @ feature <short hash>, 3 reference images, signed off
 build    <start>..HEAD, 4/6 steps | blocked at step 3: <why>
 screens  2/3 signed off · <screen>: 2 deviations, fix sent
 review   round 1: 1 high fixed, 2 medium accepted · verify: clean
 next     <the stage that runs next>
 ```
 
-`landed` counts feature lines or parity rows merged or with an open PR, over all the run has in scope. `run time` adds up the time this line's jobs and turns ran, without the time spent waiting for the user. Leave out a line that does not apply. `.scratch/rpi/<slug>/` takes the slug of the run's first doc or table. Delete it when no feature line or parity row is left. diff-review deletes its own directory once the branch merges.
+`landed` counts feature lines reviewed and parity rows signed off on the run's branch, over all the run has in scope. `run time` adds up the time this line's jobs and turns ran, without the time spent waiting for the user. Leave out a line that does not apply. `.scratch/rpi/<slug>/` takes the slug of the run's first doc or table. Delete it when no feature line or parity row is left. diff-review deletes its own directory once the branch merges.
 
 ## Rules
 
