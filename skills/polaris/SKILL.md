@@ -35,7 +35,7 @@ The goal doc is the record of the work. It is written early as a `draft` with it
 6. **Settle the open questions.** Ask them following [Questions](#questions). After each answer, write it into its line of the doc and delete the question.
 7. **Finish.** When `## Open questions` is empty, run `technical-writing` on the doc, then show the goal sentence, the signal, the route, and the parts, and ask once to confirm the goal as it stands. On yes, delete the section and set `Status: active`. Update `docs/GLOSSARY.md` with each new term and each resolved conflict, creating it when missing. Leave out `## Features`: `to-features` writes it.
 
-The next step is `to-features <slug>`, then `batman` on the goal when a fresh-eyed attack is wanted.
+The next step is `to-features <slug>`.
 
 ## Questions
 

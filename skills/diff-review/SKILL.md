@@ -1,11 +1,12 @@
 ---
 name: diff-review
-description: "Reviews only the diff: a PR, uncommitted changes, or a change since a fixed point. Standards against the repo and a smell baseline, spec against the originating issue. Use when asked to review a diff before merge. Not for a whole-codebase review, root-cause debugging, shipping, or prose."
+description: "Reviews only the diff: a PR, uncommitted changes, or a change since a fixed point. Standards against the repo and a smell baseline, spec against the originating issue. User-invoked only: use when the user runs /diff-review on a diff before merge. Not for a whole-codebase review, root-cause debugging, shipping, or prose."
+disable-model-invocation: true
 ---
 
 # Diff review
 
-Run on `/diff-review`, a matching request, or a hand-off from another skill such as `rpi`. Started without `/diff-review`, say so in one line, with the reason. Work that belongs to another skill: say which and why, then switch to it, or name it (for example `/code-bugfix`) and stop.
+User-invoked only: follow this skill only when the user ran `/diff-review`. No other skill starts it, `rpi` included. When the work belongs to another skill, name it (for example `/code-bugfix`), say why, and stop. Do not invoke it yourself.
 
 Prefix your first line with 🥷 inline, not as its own paragraph. Do not trigger a host built-in `/review` from here.
 
@@ -164,7 +165,7 @@ Write each round's report, findings and sign-off, to `.scratch/diff-review/<slug
 
 From the second round, the review checks the fixes ([principles/cap-the-loop.md](principles/cap-the-loop.md)):
 
-- Review only the new diff. Read the earlier round files for what was already reported (a fresh agent, such as an `rpi` astra job, has no other record), and never re-report a finding.
+- Review only the new diff. Read the earlier round files for what was already reported (a fresh session has no other record), and never re-report a finding.
 - For each fix, check that it closes its finding, with a test that fails without it, and that the main path still works.
 - Raise a new finding only when it is CRITICAL, or when the fixes broke something that worked before them. Every other case the fix code reaches goes to `risks`, one line each.
 - List what the fixes added, and report each addition that no finding's ruling asked for under `removable`, naming the finding it answers. Removing it leaves that finding as a known limit ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).

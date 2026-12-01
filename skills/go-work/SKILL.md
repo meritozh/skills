@@ -122,5 +122,5 @@ When the last step has landed:
 1. Run the check before commit on the whole tree, its output to `final.log`. On a failure, stop and report the log tail.
 2. Amend the last step's commit so it also closes the spec: set the feature doc's Status to `shipped`, and run `git mv docs/spec/<slug>.md docs/spec/archived/<YYYY-MM-DD>-<slug>.md`, dated today. When `docs/spec/archived/.ignore` is missing, create it holding `*`. Then `git commit --amend --no-edit`; when that commit is already pushed, make a new commit instead. A spec with `Feature: none` is only archived.
 3. Remove every worktree this run added (`git worktree list`), then run `git worktree prune`.
-4. Report `git log --oneline <start>..HEAD`, any blocked step and its reason, the final check, and the sign-off list: the spec's `## Sign-off` lines and any Check left for a person. The next step is `/diff-review` on `<start>..HEAD`. Do not push.
+4. Report `git log --oneline <start>..HEAD`, any blocked step and its reason, the final check, and the sign-off list: the spec's `## Sign-off` lines and any Check left for a person. The next step is the user's review of `<start>..HEAD`, by reading it or running `/diff-review`, then `/pr`. Do not push.
 5. Delete `.scratch/go-work/<slug>/`. A blocked run keeps it for the resume.
