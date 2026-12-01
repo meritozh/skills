@@ -1,54 +1,74 @@
 ---
 name: rpi
-description: "Run one piece of work from the first conversation to the PR in T3 Code, with child agents (via delegate_task) as fresh-eyed reviewers and builders. Three phases, one doc each: target and route (polaris, for work bigger than one feature), behavior and approach (feature-new or feature-iterate), and the implement spec (to-implement-spec), where a clear technical change such as a dependency upgrade starts. A UI feature gets its look from ui-design before the spec and a visual check after the build; a question only a run settles goes to prototype. astra battles each doc with batman and reviews with diff-review; sol builds with go-work and fixes. Every doc goes through technical-writing. The flow loops: an objection, a blocked step, or a finding sends the work back to the doc that must change. The user confirms every move and every choice through the question tool. Side ideas go to note. Use when the user runs /rpi in T3 Code. Not outside T3 Code, for a bug (code-bugfix), or for a small reversible change."
+description: "Land features from the first talk to the PR in T3 Code, conducted by the user's own Claude session, with child agents (via delegate_task) as builders and fresh-eyed reviewers. Three routes: parity, for bringing back or copying behavior that already exists (an older version, a report, another app), built screen by screen from one table; a feature, decided in a feature doc (feature-new or feature-iterate), designed with ui-design, specified in six steps at most (to-implement-spec); and a goal (polaris) cut into feature lines. Each feature line gets one battle (batman, blockers only), one build (sol, go-work), one review round plus a verify round (astra, diff-review), and the user's sign-off on every screen against its reference image. Budgets are counted; when one runs out, the run ships what works. The user decides scope, signs off screens, and approves the PR; the conductor moves the rest. Use when the user runs /rpi in T3 Code. Not outside T3 Code, for a bug (code-bugfix), or for a small reversible change."
 disable-model-invocation: true
 ---
 
 # rpi
 
-rpi is recursive project iterate: one piece of work goes round decide, battle, build, and review until it holds, and any stage can send it back up. Follow this skill only when the user ran `/rpi`. Never start it yourself.
+rpi is recursive project iterate: work goes round decide, build, and review, and any stage can send it back up. Its job is landed features, not a flawless app ([principles/land-the-feature.md](principles/land-the-feature.md)): a feature line is done when its main path works in the real app and the user signed off its screens. Follow this skill only when the user ran `/rpi`. Never start it yourself.
 
 This session is the **conductor**. It hands every job that needs fresh eyes or a long build to a **child**, on the model [references/models.md](references/models.md) gives that job.
 
-## Phases
+## Routes and docs
 
-Each phase writes one doc, which holds its settled answers and open questions. The run's progress lives in the [ledger](#ledger) and in git, never in a doc. Run files follow [references/scratch.md](references/scratch.md).
+| Route | For | Docs | Skills |
+| --- | --- | --- | --- |
+| [Parity](#parity) | Behavior that exists already: an older version of this app, a report of it, another app, a confirmed mockup | One table, `.scratch/rpi/<slug>/parity.md` | `ui-design` for reference images |
+| Feature | A user can do something new, or something different | `docs/feature/<slug>.md`, `docs/design/<slug>.md` for a screen, `docs/spec/<slug>.md` | `feature-new` or `feature-iterate`, `ui-design`, `to-implement-spec` |
+| Goal | Work that needs several features | `docs/polaris/<slug>.md`, then one feature line at a time | `polaris`, `to-features`, then the feature route |
+| Technical change | A clear target nothing a user meets changes: a dependency upgrade, an API migration, a refactor | `docs/spec/<slug>.md` with `Feature: none` | `to-implement-spec` |
 
-| Phase | Job | Skill | Doc | Done when |
-| --- | --- | --- | --- | --- |
-| 1. Target and route | What will be true, the signal, the route and its parts | `polaris`, then `to-features` | `docs/polaris/<slug>.md` | `active`, with `## Features` |
-| 2. Behavior and approach | What a user meets when it ships, and the approach chosen | `feature-new` or `feature-iterate` | `docs/feature/<slug>.md` | `decided` |
-| Design, for a feature with a user interface | The visual direction its screens follow | `ui-design` | `docs/design/<slug>.md` | confirmed by the user |
-| 3. Implement spec | The modules, interfaces, data, and steps that build it | `to-implement-spec` | `docs/spec/<slug>.md` | written |
-
-[Route](#route) picks the phase to start at. astra battles each phase's doc before the next phase starts. The design doc is not battled: ui-design's own reviewer checks it, and the [visual check](#visual-check) checks the result.
+The run's progress lives in the [ledger](#ledger) and in git, never in a doc. Run files follow [references/scratch.md](references/scratch.md).
 
 ## Roles
 
-- **The conductor** (this session) talks with the user, writes the docs with the phase skills, and defends in a battle. It keeps the conclusions the children report, checked against git, and never reads code diffs or build logs ([principles/guard-the-context.md](principles/guard-the-context.md)).
-- **The children** are T3 Code child agents. **astra** prosecutes a doc (batman; `claude-opus-5-5` does when this session runs on astra), checks the built screens (ui-design), and reviews the result (diff-review). **sol** builds a spec (go-work) and fixes accepted findings. An agent a stage skill in this session would start, such as a feature skill's research agents or ui-design's concept agents and reviewer, also runs as a child, on its row in models.md, with that skill's brief. Each job is a new `delegate_task`. Its brief starts with `Read <absolute path of this skill's directory>/references/worker.md before anything else.`, then holds paths and the job, and nothing of this conversation, not even its intent.
-- **The user** answers the deciding skills' questions, rules on every objection and finding, and confirms every move between stages.
+- **The conductor** (this session) talks with the user, writes the docs with the stage skills, defends in a battle, and rules on what the user does not own. It is the user's own Claude session, the talk row of models.md. On a `gpt-6.2-*` model, say that `/rpi` runs in a Claude session in T3 Code, and stop. It keeps the conclusions the children report, checked against git, and never reads code diffs or build logs ([principles/guard-the-context.md](principles/guard-the-context.md)).
+- **The children** are T3 Code child agents. **sol** builds (go-work, a parity row) and fixes. **astra** prosecutes a doc (batman) and reviews code (diff-review). **`claude-opus-5-5`** judges a screen against its reference image. An agent a stage skill in this session would start, such as a feature skill's research agents, also runs as a child, on its row in models.md, with that skill's brief. Each job is a new `delegate_task`. Its brief starts with `Read <absolute path of this skill's directory>/references/worker.md before anything else.`, then holds paths and the job, and nothing of this conversation, not even its intent.
+- **The user** decides the scope, answers the questions about what a user of the product meets, signs off each screen, and approves the PR.
 
 ## Stage skills
 
 - **In this session:** invoke each stage skill with the skill tool. Where it says to end a turn and wait, ask with the question tool instead and go on with the answer. Where it names the next skill for the user to run, run that skill yourself. A stage skill that is not installed stops the run: name `npx skills add meritozh/skills --skill '*' -g`.
-- **In a child:** after the worker line, a brief names its skill as `$<name>`, which Codex reads as an explicit invocation.
+- **In a child:** after the worker line, a Codex brief names its skill as `$<name>`, which Codex reads as an explicit invocation. A Claude brief says `Use the <name> skill.`
+
+## Budgets
+
+Each feature line spends these, counted in the ledger ([principles/cap-the-loop.md](principles/cap-the-loop.md)):
+
+| Stage | Budget |
+| --- | --- |
+| Battle | One, on one doc: the feature doc for a feature, the spec for a technical change, the goal once for a goal. Blockers only. The design doc and a feature's spec are not battled |
+| Spec | Six steps |
+| Visual | One comparison and one fix round per screen, then the user's sign-off |
+| Review | One round, then one round that verifies the fixes |
+| Run time | Four hours for a feature line, one hour for a parity row, from its first doc or job to its sign-off, not counting time spent waiting for the user |
+
+When a budget runs out, nothing runs again. The next checkpoint offers `Ship what works (Recommended)`, `Cut scope`, and `Stop`, and lists what is left as risks the user carries.
 
 ## Checkpoints
 
-The run moves from one stage to another, forward or back, only on the user's answer. At the end of every stage, ask one question with the header `Next`, naming the stage that finished and its result (the doc and its Status, the battle verdict, the build or review report). The options are the recommended next stage first, the strongest other move (a back edge, another feature line, another stage), and `Stop`.
+The run moves on its own and says each move in one ledger line. It stops for the user, through the question tool following [references/asking.md](references/asking.md), only at:
 
-Checkpoints fall at: where to start, the size of the work, each doc becoming `active` or `decided` (→ battle), each battle's verdict (→ the next phase, design, or a back edge), the design doc confirmed (→ the spec), each feature line to take, the build gate, the end of the build (→ the visual check or review, or a back edge when a step blocked), each visual check and each review (→ fix, or the next stage), the PR gate, and after the PR (→ the next feature line).
+- the route and its scope: the size, the goal's feature list, or the parity table;
+- the questions a stage skill asks about what a user of the product meets;
+- a battle's open answers and disputes;
+- a step that cannot be undone, such as a migration of stored data under `release-solo` or `release`;
+- each screen's sign-off;
+- a back edge, which changes the scope;
+- a budget that ran out;
+- the PR gate, and after the PR, the next feature line or parity group.
 
-A checkpoint that carries a ruling or a gate asks them in the same call. Nothing moves on a recommendation alone: even the only reasonable next stage waits for the user's pick.
+Everything else, such as starting a battle, applying an agreed fix, moving from a doc to the next stage, starting the build, or sending accepted findings to sol, happens without a question.
 
 ## Setup
 
-1. **Models.** Call `orchestrator_capabilities` once, and confirm that `gpt-6.2-astra` and `gpt-6.2-sol`, which every run needs, are listed and can run a child task. With one missing, say which and stop. Any other child model in [references/models.md](references/models.md), such as `claude-opus-5-5` for judging astra's own work, is checked before the job that needs it; with it missing, that job does not run, and its checkpoint says so. Never fall back to another model or to native subagents. Each child gets its row's effort unless the user names one.
+1. **Models.** Check that this session is not on a `gpt-6.2-*` model ([Roles](#roles)). Call `orchestrator_capabilities` once, and confirm that `gpt-6.2-sol` and `gpt-6.2-astra`, which every run needs, are listed and can run a child task. With one missing, say which and stop. `claude-opus-5-5`, which judges screens, is checked before the first screen; with it missing, the screen goes to the user's sign-off without a comparison, and the checkpoint says so. Never fall back to another model or to native subagents. Each child gets its row's effort unless the user names one.
 2. **The tree.** `git status --short --branch`. Name uncommitted changes that are not this work's docs, and never stage them.
 3. **Where the work stands.** Derive the next stage from the repo, not memory ([principles/make-operations-idempotent.md](principles/make-operations-idempotent.md)):
 
    ```bash
+   ls .scratch/rpi 2>/dev/null
    rg -l '^Status: active' docs/polaris 2>/dev/null
    rg -l '^Status: decided' docs/feature 2>/dev/null
    ls docs/spec/*.md 2>/dev/null
@@ -58,158 +78,168 @@ A checkpoint that carries a ruling or a gate asks them in the same call. Nothing
    | The repo shows | Start at |
    | --- | --- |
    | Nothing for this work | [Route](#route) |
+   | A `parity.md` with rows not signed off | the next [parity](#parity) row |
    | The user asks to work from the notes | `note` digest; each note picked becomes a route |
    | A goal or feature doc with `Status: draft` | its skill, to settle its open questions |
    | An active goal with no `## Features` | `to-features` |
    | An active goal with a feature line not yet decided | that line's `feature-new` or `feature-iterate` |
+   | A feature doc `decided` that the ledger shows unbattled | its [battle](#battle) |
    | A feature doc `decided` whose feature has a user interface, and no `docs/design/<slug>.md` | [design](#design) |
-| The same, with a design doc, and the ledger's `design` line names a feature hash other than `git hash-object docs/feature/<slug>.md`, or there is no ledger | [design](#design) when the user says the change reaches the screens, else the next row |
    | A feature doc `decided`, no open spec | `to-implement-spec` |
-   | An open spec with no landed step | battle the spec, unless the ledger says it holds at the spec's current hash or it has had three battles |
-   | An open spec with some steps landed | the build gate, which resumes `go-work` |
-   | A spec archived by commits not yet reviewed | the visual check when the feature has a user interface and the ledger's `visual` line names no commit of this build, clean or not, else review |
+   | A spec with `Feature: none` that the ledger shows unbattled | its battle |
+   | An open spec | the [build](#build), which resumes `go-work` |
+   | A spec archived by commits not yet reviewed | the [visual check](#visual-check) for a feature with a user interface whose screens are not signed off, else [review](#review) |
 
-   Recommend the row that fits. Then read the ledger, `.scratch/rpi/<slug>/state.md` (`ls .scratch/rpi`), for verdicts, rulings, and accepted risks; where it disagrees with the repo, the repo wins.
+   Take the row that fits and say which in one line. Then read the ledger, `.scratch/rpi/<slug>/state.md`, for budgets spent, rulings, and accepted risks; where it disagrees with the repo, the repo wins.
 
 ## Route
 
-Pick the size:
+Pick the route:
 
-- **A goal** (`polaris`): it needs more than one feature to get there.
-- **A feature**: one feature doc and one spec can carry it. Look up whether a feature doc or the code already does something like it, which means `feature-iterate` over `feature-new`, and show what you found in the question.
-- **A technical change** (`to-implement-spec`, `Feature: none`): the target is clear and nothing a user or an outside caller meets changes: a dependency upgrade and the API changes it brings to this code, a migration off a deprecated API, a refactor. A change to this project's own public API or behavior is a feature.
+- **Parity**, when the user points at behavior that exists: "bring back what v1 did", "make it work like the old version", a report of an older version, another app to match, a mockup already confirmed. Parity wins over a feature whenever such a reference exists: its behavior is decided, and deciding it again only invites a redesign.
+- **A feature**: one feature doc and one spec of six steps can carry it. Look up whether a feature doc or the code already does something like it, which means `feature-iterate` over `feature-new`.
+- **A goal**: it needs more than one feature, and no reference decides it.
+- **A technical change**: the target is clear and nothing a user or an outside caller meets changes. A change to this project's own public API or behavior is a feature.
 
-Recommend a size, with the reason. A goal whose route turns out to be one part becomes a feature. A bug is `code-bugfix`, and a small reversible change needs no flow: say so and stop.
+Ask once, with the route recommended and its reason. A bug is `code-bugfix`, and a small reversible change needs no flow: say so and stop.
 
 ## Flow
 
 ```
-1 target and route    polaris ──► to-features ──► ⚔ goal ──► next feature line ─┐
-                                                                                 ▼
-2 behavior, approach  feature-new | feature-iterate ──► ⚔ feature ──────────────┐
-                                                                                 ▼
-  design (UI only)    ui-design: direction ──► docs/design/<slug>.md ────────────┐
-                                                                                 ▼
-3 implement spec      to-implement-spec ◄── a clear technical change starts here
-                      ──► ⚔ spec ──► [build gate]
-                      ──► sol go-work ──► astra visual check ⇄ sol fix (UI only)
-                      ──► astra diff-review ⇄ sol fix ──► [PR gate] ──► pr
+parity            table ─► per row: sol builds ─► opus compares ─► sol fixes once ─► you sign off ─┐
+                                                                                                   ▼
+feature           feature doc ─► ⚔ ─► design ─► spec (≤6 steps) ─► sol go-work                    review 1 + verify ─► PR
+                                                  ─► opus compares ─► sol fixes once ─► you sign off ─┘
+goal              polaris ─► to-features ─► ⚔ goal ─► one feature line at a time
+technical change  spec ─► ⚔ ─► sol go-work ─► review 1 + verify ─► PR
 ```
 
-`⚔` is a [battle](#battle). Each arrow is a [checkpoint](#checkpoints). [Back edges](#back-edges) say where each failure goes. A [prototype](#prototype) can interrupt any question in phases 2 and 3. A technical change (`Feature: none`) and a feature with no user interface skip design and the visual check.
+`⚔` is the line's one [battle](#battle). [Back edges](#back-edges) say where each failure goes. A [prototype](#prototype) can answer a question in the feature route that only a run can settle.
 
-Take a goal's feature lines one at a time, in `After` order, each from its feature skill to its PR. After a PR, the checkpoint offers the next line, recommended when nothing blocks it.
+Take a goal's feature lines one at a time, in `After` order, each to its PR. After a PR, the checkpoint offers the next line.
+
+## Parity
+
+Behavior that exists is built from one table, a row at a time, with no feature doc, spec, or battle.
+
+1. **The table.** Read the reference: the report, the old code at its tag (`git show <tag>:<path>`), its screenshots. Write `.scratch/rpi/<slug>/parity.md` with one row per screen or flow, in the order a user meets them: what the reference does there, quoted with its source; the current code's components and tokens that will carry it; and any difference the current stack forces. What the reference never did is not a row. Send the table, then ask once: `Build these rows in this order (Recommended)`, `Change rows`, `Stop`. The answer is the scope.
+2. **The branch.** On the default branch, `git switch -c <slug>`, and record `start=$(git rev-parse HEAD)`.
+3. **Reference images.** For each row, the image the screen must match, in `.scratch/rpi/<slug>/reference/<row>.png`: the reference's own screenshot, or one taken by running the reference at its tag in a temporary worktree under `$TMPDIR`, for its layout, with `docs/design/DESIGN.md` for the current look. Only a row that neither gives gets a mockup from `ui-design` in the current look, rendered at the app's default window size.
+4. **Build a row.** `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "parity <row>: <slug>"`:
+
+   ```text
+   Read <absolute path of this skill's directory>/references/worker.md before anything else.
+
+   Make <screen> do what row <n> of .scratch/rpi/<slug>/parity.md says, with the components and tokens the row names and docs/design/DESIGN.md. Match the layout of .scratch/rpi/<slug>/reference/<row>.png. Build only what the row names; leave other behavior as it is. Add no table, stored field, or migration: when the row needs one, stop and reply needs design. Test the row's main path through the interface a caller uses. Screenshot the screen at the app's default window size into .scratch/rpi/<slug>/shots/<row>/. One commit, an imperative subject under 72 characters. Do not edit docs/.
+
+   Reply in three lines: done <hash> | needs design: <what> | blocked: <why>; the check you ran and its exit code; the screenshot paths.
+   ```
+
+5. **Compare, fix once, sign off** as the [visual check](#visual-check) says, with the row's reference image.
+6. **A `needs design` row** goes to the user: build it as a feature line through [Route](#route), or drop it into the table's `Not this` list.
+
+Group the rows a user can use together, five at most, and take each group through [review](#review) and the [PR gate](#pr-gate). The next group starts on a new branch from the default branch once the PR is open.
 
 ## Battle
 
-Run `batman` with a prosecutor on the judgment row of [references/models.md](references/models.md). This session writes the docs, so when it runs on astra, the prosecutor is `claude-opus-5-5`, and otherwise astra, so that the judge and the author are never the same model.
+Each feature line gets one battle, blockers only ([Budgets](#budgets)). The prosecutor is astra on the judgment row of models.md; this session wrote the doc, so the judge and the author are never the same model.
 
-1. **Pin the doc.** `git hash-object <doc>`. The doc may be uncommitted. Its battle number is the ledger's count for this doc plus one.
-2. **Prosecute.** `delegate_task` with the prosecutor's target, `role: "review"`, `isolation: "shared"`, `title: "batman: <doc>"`, and batman's prosecutor brief (batman step 2) as the task, with the absolute path of batman's `references/prosecution.md` and batman's report file. Then follow the `next` it returns. Do not poll.
+1. **Pin the doc.** `git hash-object <doc>`. The doc may be uncommitted.
+2. **Prosecute.** `delegate_task` with the astra target, `role: "review"`, `isolation: "shared"`, `title: "batman: <doc>"`, and batman's prosecutor brief (batman step 2) as the task, with its last-battle line set to blockers only, the absolute path of batman's `references/prosecution.md`, and batman's report file. Then follow the `next` it returns. Do not poll.
 3. **Defend** every objection in one pass, as batman step 4 says.
-4. **Press.** A new `delegate_task` on the prosecutor's model, with batman step 5's press brief, and nothing else. One press round.
-5. **Rule.** Send the ruling turn in batman's Output shape, then ask for the rulings as batman step 6 says. A battle with nothing to rule still ends at its checkpoint, which shows the verdict.
+4. **Press.** A new `delegate_task` on astra with batman step 5's press brief, and nothing else. One press round.
+5. **Rule.** Apply the agreed fixes without asking. Ask the user only about the open answers and the disputes, as batman step 6 says for a caller that applies fixes itself.
 6. **Apply** as batman step 7 says.
 
-A battle after a doc changed attacks only the changed lines, with batman's later-battle line in the brief. It names three sets, from the last battle's record and the back edges since: the lines that answer an earlier objection, which the prosecutor only checks and raises nothing new against below a blocker; the lines a back edge changed, which it battles in full; and the objections already refuted or overruled, which it must not raise again.
-
-Each doc gets three battles at most in the whole run, counting every battle a back edge starts ([principles/cap-the-loop.md](principles/cap-the-loop.md)). No design is perfect, and a doc battled until nothing is left never ships. The third battle is the last, and its brief says so. The user rules once on what it leaves, as batman step 8 says: fix with no further battle, carry as a risk, or rework. A third battle that still finds new blockers recommends rework: write down the premise the doc keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and go back to the skill that wrote it with that premise. After that, a `⚔` on the doc is skipped: its checkpoint says the cap is reached, and the lines changed since the third battle go to the [build gate](#build-gate) as unbattled.
+A doc changed later, by a ruling or a back edge, is not battled again: its line's battle is spent. The [PR gate](#pr-gate) lists the lines changed since the battle as unbattled.
 
 ## Prototype
 
-When a stage skill's question in phase 2 or 3 is one only a run can settle, such as whether a state model holds up or which interaction structure lets a user finish the task ([references/asking.md](references/asking.md)), its question offers `Prototype it` after the recommended answer. On that pick:
+When a stage skill's question in the feature route is one only a run can settle, such as whether a state model holds up or which interaction structure lets a user finish the task ([references/asking.md](references/asking.md)), its question offers `Prototype it` after the recommended answer. On that pick:
 
 1. Run `prototype` in this session on that one question. The user drives the prototype; no child can judge it for them. A question about how a screen looks is design, not a prototype.
 2. Back on the work branch, put the verdict into the open question as the source of its options, citing the `prototype/<slug>` branch, and ask the question again.
 
 ## Design
 
-For a feature whose doc names a screen, a page, or a component the user sees, after the feature battle holds:
+For a feature whose doc names a screen, a page, or a component the user sees, after its battle:
 
 1. Run `ui-design` in this session, with the feature's slug as its task name and the feature doc as its brief. It settles the direction only: step 1 of its light path, or its side-by-side comparison when the user wants to compare directions, shown with `html_preview`. It writes no product code here.
-2. It writes `docs/design/<slug>.md`, and `docs/design/DESIGN.md` when the project's design spec changes, then runs `technical-writing` on them.
-3. The checkpoint shows the direction and goes on to `to-implement-spec`, whose UI steps name the design's tokens and components.
-
-A feature-iterate that changes what a user sees runs this stage again on the changed screens.
+2. It writes `docs/design/<slug>.md`, short, and renders each screen of the mockup at the app's default window size to `docs/design/<slug>/<screen>.png`. These images are the reference the built screens must match.
+3. Send the images inline, as Markdown images with absolute paths, and ask once: `This is how it should look (Recommended)`, `Change something`, `Stop`. This is the user's sign-off on the direction.
 
 ## Back edges
 
-When a stage fails, the checkpoint recommends going back to the doc that must change. Every doc after it is stale: re-check it in order before going forward.
+When a stage fails, the checkpoint recommends going back to the doc that must change. The line's battle is spent, so no doc is battled again.
 
 | What happened | Go back to | Then run again |
 | --- | --- | --- |
-| A goal ruling changes the goal, its signal, or the route | `polaris` (Review step 3) | `to-features` when parts changed; ⚔ goal on the changed lines |
-| A goal ruling on `## Features` | `to-features`, with the hand-off | ⚔ goal on the changed lines |
+| A goal ruling changes the goal, its signal, or the route | `polaris` (Review step 3) | `to-features` when parts changed |
+| A goal ruling on `## Features` | `to-features`, with the hand-off | the next feature line |
 | A feature skill finds the feature contradicts the goal | `polaris` | everything after the goal |
-| A feature-doc fix was applied | nothing: batman wrote it | `to-implement-spec` when a spec exists (its hash is stale); ⚔ spec |
-| A feature ruling overturns a `## Decisions` entry or a `Not this` line | `feature-iterate` | ⚔ feature; `to-implement-spec`; ⚔ spec |
-| A spec ruling | `to-implement-spec`, with the hand-off | ⚔ spec on the changed steps |
-| The spec cannot deliver a feature line as decided | the feature doc first (batman's rule), then `to-implement-spec` | ⚔ feature on the changed lines; ⚔ spec |
-| `go-work` blocked: the step cannot be done as written | `to-implement-spec`; landed steps stay | ⚔ spec on the changed steps; build gate |
-| `go-work` blocked: the feature is wrong | `feature-iterate` | ⚔ feature; `to-implement-spec`; ⚔ spec; build gate |
-| A visual finding: the screen misses `docs/design/<slug>.md` | [sol fix](#visual-check) | the visual check on the changed screens |
-| A visual finding: the direction is wrong | [design](#design) | `to-implement-spec` for the changed UI steps; build gate |
-| A visual or walkthrough finding: the behavior is wrong | `feature-iterate` | the whole chain from ⚔ feature |
-| A prototype verdict contradicts a `decided` feature doc | `feature-iterate` | ⚔ feature; and on from there |
-| A review finding: the code misses the docs | [sol fix](#review) | review the new diff |
-| A review finding: the docs are wrong | `feature-iterate`, which takes a new spec for the change | the whole chain from ⚔ feature |
+| A feature ruling overturns a `## Decisions` entry or a `Not this` line | `feature-iterate` | `to-implement-spec` |
+| The spec cannot deliver a feature line as decided | the feature doc first (batman's rule), then `to-implement-spec` | the build |
+| `go-work` blocked: the step cannot be done as written | `to-implement-spec`; landed steps stay | the build |
+| `go-work` blocked: the feature is wrong | `feature-iterate` | `to-implement-spec`; the build |
+| A screen misses its reference image | [sol fix](#visual-check), once | the comparison on that screen |
+| The direction is wrong | [design](#design) | `to-implement-spec` for the changed UI steps; the build |
+| The behavior on a screen is wrong | `feature-iterate`, or the parity row | from there |
+| A prototype verdict contradicts a `decided` feature doc | `feature-iterate` | from there |
+| A review finding: the code misses the docs | [sol fix](#review) | the verify round |
+| A review finding, or a `needs design` reply: the docs are wrong | `feature-iterate`, which takes a new spec for the change | from there, as a new feature line |
 
-A stage that runs again changes only what the failure touched. A `⚔` in the last column runs only while the doc has battles left ([Battle](#battle)).
+A stage that runs again changes only what the failure touched.
 
-## Build gate
+## Build
 
-The build starts when the spec battle holds (`holds` or `holds after fixes`, no hand-off waiting) and the spec's `Feature:` hash equals `git hash-object docs/feature/<slug>.md` (a spec with `Feature: none` has no hash). Send the user:
+When the feature doc and its design are settled and the spec is written (`Feature:` hash equal to `git hash-object docs/feature/<slug>.md`; a spec with `Feature: none` has no hash, and its battle is done):
 
-- the goal, feature doc, and spec, each with its battle verdict;
-- every `overruled` objection, and every line changed after a doc's third battle, as a risk the user carries;
-- the steps, and which run in parallel.
-
-Then ask one question, `Build`: `Commit the docs and build (Recommended)`, `Change a doc first`, `Stop`. On build:
-
-1. On the default branch, `git switch -c <slug>`.
-2. Commit the goal, the feature doc, the design docs under `docs/design/`, the spec, `docs/GLOSSARY.md`, and `docs/NOTES.md`, whichever changed, as one docs commit. Stage only those paths. Record `start=$(git rev-parse HEAD)`.
-3. `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "go-work: <slug>"`:
+1. **Ask first only** when the spec migrates stored data under `release-solo` or `release`, or when a battle left an `overruled` objection: name it, and ask `Build (Recommended)`, `Change a doc first`, `Stop`. Otherwise say in one line that the build starts.
+2. On the default branch, `git switch -c <slug>`.
+3. Commit the goal, the feature doc, the design docs under `docs/design/`, the spec, `docs/GLOSSARY.md`, and `docs/NOTES.md`, whichever changed, as one docs commit. Stage only those paths. Record `start=$(git rev-parse HEAD)`.
+4. `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "go-work: <slug>"`:
 
    ```text
    Read <absolute path of this skill's directory>/references/worker.md before anything else.
 
    $go-work <slug>
 
-   You are the coordinator of this run. The spec, the feature doc, and the glossary are committed. When a step is blocked, finish the steps already running, stop, and report why.
+   You are the coordinator of this run. The spec, the feature doc, and the glossary are committed. When a step is blocked, finish the steps already running, stop, and report why. A check only a person can make goes on the sign-off list; it never blocks a step.
 
-   Reply in two lines: done | blocked at step <n>: <why>, then the final check and its exit code.
+   Reply in three lines: done | blocked at step <n>: <why>; the final check and its exit code; the sign-off list.
    ```
 
-4. Check the report against git ([principles/prove-it-works.md](principles/prove-it-works.md)): `git log --format='%h %s %(trailers:key=Spec-Step,valueonly)' <start>..HEAD`, and whether the spec moved to `docs/spec/archived/`. A blocked step goes to [Back edges](#back-edges).
+5. Check the report against git ([principles/prove-it-works.md](principles/prove-it-works.md)): `git log --format='%h %s %(trailers:key=Spec-Step,valueonly)' <start>..HEAD`, and whether the spec moved to `docs/spec/archived/`. A blocked step goes to [Back edges](#back-edges).
 
 ## Visual check
 
-For a feature with a user interface, after the build and before the review, so the review covers the visual fixes too:
+For each screen of a feature with a user interface, and for each parity row:
 
-1. `delegate_task` to astra, `role: "review"`, `isolation: "shared"`, `title: "ui-design check: <slug>"`:
-
-   ```text
-   Read <absolute path of this skill's directory>/references/worker.md before anything else.
-
-   $ui-design review only (references/task-review.md) the screens docs/feature/<slug>.md describes, as built at HEAD, against docs/design/<slug>.md and docs/design/DESIGN.md. Take screenshots with its shoot.mjs into .scratch/ui-design/<slug>/shots. Dispatch its visual review with the new-interface standard and a score, and its UX walkthrough when the feature has a main flow, each to an agent with no history of this work that can see images. Write the report to .scratch/ui-design/<slug>/check-<n>.md.
-
-   Reply with the score, whether both reviews ran independently, one line per finding (#<n> [redo | fix] <screen>: <what is wrong>), and the report path.
-   ```
-
-2. Send the findings, then ask one question per finding: **fix** (the screen misses the design), **accept** (the user carries it), **change the design** ([design](#design)), or **change the docs** (`feature-iterate`), recommended first. A `redo` finding recommends change the design. A report that says a review did not run independently says so at the checkpoint; this session does not stand in for it.
-3. **Fix.** A new `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`:
+1. **Compare.** `delegate_task` to `claude-opus-5-5`, `role: "review"`, `isolation: "shared"`, `title: "screen check: <screen>"`:
 
    ```text
    Read <absolute path of this skill's directory>/references/worker.md before anything else.
 
-   $ui-design fix findings <numbers> of .scratch/ui-design/<slug>/check-<n>.md in this checkout, following docs/design/<slug>.md and the project's existing tokens and components. Screenshot each changed screen again and look at it. One commit per finding class, an imperative subject under 72 characters. Do not edit docs/.
+   Use the ui-design skill, review only (references/task-review.md), with the reference-image rule of its references/visual-review.md. Compare the built screen in <screenshot paths> with its reference image <path>, under docs/design/DESIGN.md. Take a screenshot again only when one is missing. List each place the screen departs from the reference: an edge off the grid, two controls of one kind styled differently, text and controls in one row off one baseline, a part of the reference missing. No score. Write the list to .scratch/rpi/<slug>/check-<screen>.md.
 
-   Reply with one line per finding: fixed <hash> | could not: <why>, then the project's type check and lint and their exit codes.
+   Reply with one line per deviation (#<n> <where>: <what differs>), and the path.
    ```
 
-4. Check the changed screens again with a new astra job, saying which round it is. Two rounds at most; then the checkpoint offers accepting what is left, or going back to design.
+2. **Fix once.** Send every deviation to sol in one job, `role: "implementation"`:
+
+   ```text
+   Read <absolute path of this skill's directory>/references/worker.md before anything else.
+
+   $ui-design fix the deviations in .scratch/rpi/<slug>/check-<screen>.md in this checkout, so the screen matches <reference image path>, with the project's existing tokens and components. Screenshot the screen again into <screenshot directory>. One commit, an imperative subject under 72 characters. Do not edit docs/.
+
+   Reply with one line per deviation: fixed | could not: <why>; the commit; the project's type check and lint and their exit codes.
+   ```
+
+3. **Sign off.** Send the new screenshot beside its reference image inline, as Markdown images with absolute paths, with any deviation sol could not fix and the sign-off list from the build. Ask: `Ship this screen (Recommended)`, `Fix <what>`, `Stop`. A `Fix` answer gets one more sol job and then this question again; the screen gets no more comparisons.
 
 ## Review
+
+Once per feature line or parity group, after its screens are signed off:
 
 1. `delegate_task` to astra, `role: "review"`, `isolation: "shared"`, `title: "diff-review: <slug>"`:
 
@@ -218,13 +248,13 @@ For a feature with a user interface, after the build and before the review, so t
 
    $diff-review <start>..HEAD
 
-   The feature is docs/feature/<slug>.md (or, with Feature: none, the target in the spec's summary). It was built from docs/spec/archived/<file>. Report only.
+   The feature is docs/feature/<slug>.md (with Feature: none, the target in the spec's summary; for parity, .scratch/rpi/<slug>/parity.md). Report only.
 
    Reply with the verdict and sign-off, one line per finding (#<n> [<severity>] <file:line> <title>), and the path of the round file diff-review writes.
    ```
 
-2. Send the findings with the sign-off, then ask one question per finding: **fix** (the code misses the docs), **accept** (the user carries it), or **change the docs** (`feature-iterate`), recommended first. A MEDIUM or LOW finding on a case the docs do not decide recommends accept, as a known limit, unless it would lose or expose the user's data ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)). When the sign-off lists `removable` items, ask one more multi-select question naming each, recommended all: the code sol added that the docs do not need ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)). A clean review with nothing removable goes straight to the PR gate, which is its checkpoint.
-3. **Fix.** Record `fix_start=$(git rev-parse HEAD)`. A new `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, naming the accepted findings, the chosen removable items, and the round file:
+2. **Rule without asking**, by [principles/defend-the-real-case.md](principles/defend-the-real-case.md): fix CRITICAL and HIGH, and accept MEDIUM and LOW on a case the docs do not decide as a known limit, unless it would lose or expose the user's data. Remove every `removable` item. Ask the user only about a finding that says the docs are wrong, which is a back edge. Say the rulings in the ledger.
+3. **Fix.** Record `fix_start=$(git rev-parse HEAD)`. A new `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, naming the findings to fix, the removable items, and the round file:
 
    ```text
    Read <absolute path of this skill's directory>/references/worker.md before anything else.
@@ -235,38 +265,36 @@ For a feature with a user interface, after the build and before the review, so t
    Reply with one line per finding, and one for the removals: fixed <hash> | could not: <why> | needs design: <what it needs, and why nothing smaller holds>, then the check you ran and its exit code.
    ```
 
-   A `needs design` finding goes to the next checkpoint, which asks: **accept** it as a known limit (recommended), or **change the docs**, as the last row of [Back edges](#back-edges) says.
-
-4. Review again with a new astra job on `<fix_start>..HEAD`, saying it is round 2: diff-review checks each fix against the earlier round files, and raises a new finding only when it is CRITICAL or the fixes broke something that worked. When a third round still finds new problems, show diff-review's route verdict, with the premise the fixes keep failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)), and let the user choose between the docs and a rework.
+4. **Verify.** A new astra job on `<fix_start>..HEAD`, saying it is round 2: diff-review checks each fix against the earlier round file, and raises a new finding only when it is CRITICAL or the fixes broke something that worked. A CRITICAL there gets one more sol fix. Nothing is reviewed after that; what is left, and every `needs design`, goes to the PR gate as a risk.
 
 ## PR gate
 
-When the review is clean or every finding is ruled, send `git log --oneline <start>..HEAD`, the visual check's score, the review verdict, and the risks the user accepted. Then ask one question, `PR`: `Write, push, and open it (Recommended)`, `Write it only`, `Stop`. Run `pr`, which calls `show-me` for the Summary. Push and open only on the first answer. Never force-push or merge.
+Send `git log --oneline <start>..HEAD`, the screens signed off, the review verdict, and the risks the user carries: accepted findings, `needs design` items, lines changed after a battle, and budgets that ran out. Then ask one question, `PR`: `Write, push, and open it (Recommended)`, `Write it only`, `Stop`. Run `pr`, which calls `show-me` for the Summary. Push and open only on the first answer. Never force-push or merge.
 
 ## Ledger
 
-End every turn that moves the run with the ledger, and write the same lines to `.scratch/rpi/<slug>/state.md`, each ⚔ there with its battle count and the doc's short hash, plus one line per ruling and accepted risk:
+End every turn that moves the run with the ledger, and write the same lines to `.scratch/rpi/<slug>/state.md`, plus one line per ruling, accepted risk, and move the conductor made on its own:
 
 ```
-rpi · <slug> · astra: <model> · sol: <model>
-goal     docs/polaris/<slug>.md   ⚔ 1/3 holds after fixes
-feature  docs/feature/<slug>.md   ⚔ 3/3 holds @ <short hash>, cap reached
-spec     docs/spec/<slug>.md      ⚔ 2/3 back to /to-implement-spec: 2 hand-offs
-build    not started | <start>..HEAD, 4/6 steps | blocked at step 3: <why>
-design   docs/design/<slug>.md      confirmed @ feature <short hash>
-visual   @ <short hash> round 1: 7/10, 3 findings | clean
-review   round 1: 1 high, 2 medium | clean
+rpi · <slug> · route: parity | feature | goal | technical · landed 1/15
+line     <the feature line or parity group> · started <date time> · run time 2h10m of 4h
+battle   docs/feature/<slug>.md ⚔ holds after fixes @ <short hash>
+design   docs/design/<slug>.md, 3 reference images, signed off
+build    <start>..HEAD, 4/6 steps | blocked at step 3: <why>
+screens  2/3 signed off · <screen>: 2 deviations, fix sent
+review   round 1: 1 high fixed, 2 medium accepted · verify: clean
 next     <the stage that runs next>
 ```
 
-The `design` line names `git hash-object docs/feature/<slug>.md` at the moment the user confirmed the design, which also works on an uncommitted doc. The `visual` line names the `HEAD` of its last round, clean or not. Leave out a line that does not apply yet. `.scratch/rpi/<slug>/` takes the slug of the run's first doc. Delete `.scratch/rpi/<slug>/` when no feature line of the goal is left. diff-review deletes its own directory once the branch merges.
+`landed` counts feature lines or parity rows merged or with an open PR, over all the run has in scope. `run time` adds up the time this line's jobs and turns ran, without the time spent waiting for the user. Leave out a line that does not apply. `.scratch/rpi/<slug>/` takes the slug of the run's first doc or table. Delete it when no feature line or parity row is left. diff-review deletes its own directory once the branch merges.
 
 ## Rules
 
 - Never send a later round to a running child's thread.
 - One writer at a time ([principles/separate-shared-state.md](principles/separate-shared-state.md)). While sol builds or fixes, the conductor writes nothing. A prosecutor and a reviewer edit nothing.
-- Between the user's answers, work without stopping. Ask only through the question tool, following [references/asking.md](references/asking.md): the stage skills' questions, every ruling, and every checkpoint. Never end a turn to wait for a reply in text.
-- The docs say what is true, not how the run got there: no meeting record, no roadmap, no dates or progress. The run's progress lives in the ledger and git. Every doc goes through `technical-writing` before it is battled. The stage skills run it. Run it yourself on sections you change outside a stage skill, such as an applied ruling.
+- Between checkpoints, work without stopping. Ask only through the question tool, and only at a [checkpoint](#checkpoints). Never end a turn to wait for a reply in text.
+- No child adds a requirement, an acceptance check, or a gate. A check only a person can make goes on the sign-off list.
+- The docs say what is true, not how the run got there: no meeting record, no roadmap, no dates or progress. Every doc goes through `technical-writing` before it is battled. The stage skills run it. Run it yourself on sections you change outside a stage skill, such as an applied ruling.
 - An idea outside the current work, from the user, a battle, or a review, goes to `note` in one line, and the run goes on.
-- Never push, force-push, or merge outside the PR gate. Commit only the docs commit at the build gate. sol commits the code.
+- Never push, force-push, or merge outside the PR gate. The conductor commits only the docs commit at the build. sol commits the code.
 - When the user stops, show the ledger and stop. `/rpi` later resumes from the repo and `state.md`.

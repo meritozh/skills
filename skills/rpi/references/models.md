@@ -12,6 +12,8 @@ Pick the model for an agent by what its job produces:
 
 - A skill does its own work in the session that runs it. This table picks a model only where a skill starts an agent.
 - What a session on astra wrote, such as the docs of an `rpi` conductor running on astra, is astra's work.
+- A doc the user decides, and every recommendation put to the user, comes from the talk row, never from a `gpt-6.2-*` model. A GPT model builds, reviews code, and raises objections; it does not conduct a run.
+- A judgment of a screen, against its reference image, runs on `claude-opus-5-5`.
 - A coordinator, an agent that starts other agents, takes the row of what it coordinates: a `go-work` run is code, a `diff-review` run is a judgment.
 - A skill that needs seats on different models, such as `arena`, says so where it seats them.
 

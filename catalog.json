@@ -50,7 +50,7 @@
     },
     {
       "path": "principles/attack-the-premise.md",
-      "skills": ["arena", "batman", "go-work", "diff-review", "rpi", "code-bugfix"]
+      "skills": ["arena", "batman", "go-work", "diff-review", "code-bugfix"]
     },
     {
       "path": "principles/prove-it-works.md",
@@ -114,6 +114,10 @@
     },
     {
       "path": "principles/defend-the-real-case.md",
+      "skills": ["polaris", "feature-new", "feature-iterate", "to-implement-spec", "architect", "arena", "batman", "go-work", "diff-review", "rpi", "architecture-review", "ui-design"]
+    },
+    {
+      "path": "principles/land-the-feature.md",
       "skills": ["polaris", "feature-new", "feature-iterate", "to-implement-spec", "architect", "arena", "batman", "go-work", "diff-review", "rpi", "architecture-review", "ui-design"]
     },
     {

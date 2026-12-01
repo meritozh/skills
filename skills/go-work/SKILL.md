@@ -112,6 +112,7 @@ A report is a claim ([principles/prove-it-works.md](principles/prove-it-works.md
 - **A Check that fails here** goes back once with the log tail: to the same subagent when the harness can continue one, else to a new one. The fix amends that commit.
 - **A second failure** blocks the step. Before any third attempt, follow [principles/attack-the-premise.md](principles/attack-the-premise.md). A premise that the spec states is a wrong spec, and goes to `to-implement-spec`.
 - **A blocked step** ends the run. Let running steps finish, bring in the ones that landed, and stop. Report the reason and the steps still open. Do not work around it.
+- **A Check only a person can make** (listening to a screen reader, driving an unlocked desktop, a device) is not run and does not block the step. It goes on the sign-off list in the final report ([principles/land-the-feature.md](principles/land-the-feature.md)).
 - **Keep only the report lines**, and add them to `state.md`. Do not re-read the spec.
 
 ### 5. Finish
@@ -121,5 +122,5 @@ When the last step has landed:
 1. Run the check before commit on the whole tree, its output to `final.log`. On a failure, stop and report the log tail.
 2. Amend the last step's commit so it also closes the spec: set the feature doc's Status to `shipped`, and run `git mv docs/spec/<slug>.md docs/spec/archived/<YYYY-MM-DD>-<slug>.md`, dated today. When `docs/spec/archived/.ignore` is missing, create it holding `*`. Then `git commit --amend --no-edit`; when that commit is already pushed, make a new commit instead. A spec with `Feature: none` is only archived.
 3. Remove every worktree this run added (`git worktree list`), then run `git worktree prune`.
-4. Report `git log --oneline <start>..HEAD`, any blocked step and its reason, and the final check. The next step is `/diff-review` on `<start>..HEAD`. Do not push.
+4. Report `git log --oneline <start>..HEAD`, any blocked step and its reason, the final check, and the sign-off list: the spec's `## Sign-off` lines and any Check left for a person. The next step is `/diff-review` on `<start>..HEAD`. Do not push.
 5. Delete `.scratch/go-work/<slug>/`. A blocked run keeps it for the resume.
