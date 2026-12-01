@@ -1,5 +1,5 @@
 interface:
   display_name: "RPI"
-  short_description: "Recursive project iterate: goal to PR in T3 Code, with astra"
+  short_description: "Idea to PR in T3 Code, with your review at two gates"
 policy:
   allow_implicit_invocation: false

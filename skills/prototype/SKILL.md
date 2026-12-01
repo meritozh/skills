@@ -1,15 +1,15 @@
 ---
 name: prototype
-description: "Build throwaway code that answers one design question: a single self-contained HTML file that pushes a state model or business logic through the cases that are hard to reason about on paper, or several structurally different UI variants on one route, switched by a ?variant= param and a floating bar. Records the verdict and keeps the prototype on a throwaway branch, out of the main line. Use when the user wants to check whether a state model or logic holds up, or to see what a UI could look like before committing to it (做个原型, 试一下这个状态机, 出几版界面看看). Not for production code, a decided feature (to-implement-spec, go-work), or a screen's visual design (ui-design)."
+description: "Build throwaway code that answers one design question: a single self-contained HTML file that pushes a state model or business logic through the cases that are hard to reason about on paper, or several structurally different UI variants on one route, switched by a ?variant= param and a floating bar. Records the verdict and keeps the prototype on a throwaway branch, out of the main line. Use when the user wants to check whether a state model or logic holds up, or to see what a UI could look like before committing to it (做个原型, 试一下这个状态机, 出几版界面看看). Not for production code, a shaped feature (shape, go-work), or a screen's visual design (ui-design)."
 ---
 
 # prototype
 
-Run this skill when the user ran `/prototype`, or when the request matches the description. When you start it without `/prototype`, say so in one line so the user can redirect. When the work belongs to another skill, name it (for example `/to-implement-spec`), say why, and stop.
+Run this skill when the user ran `/prototype`, or when the request matches the description. When you start it without `/prototype`, say so in one line so the user can redirect. When the work belongs to another skill, name it (for example `/shape`), say why, and stop.
 
 A prototype is **throwaway code that answers a question**: the run that settles a question instead of arguing it, as [principles/compare-real-options.md](principles/compare-real-options.md) says. The question decides the shape.
 
-Its verdict feeds the skill that owns the decision: `feature-new` or `feature-iterate` when it settles how a feature behaves, `architect` or `to-implement-spec` when it settles a module's shape. This skill does not edit `docs/feature/` or `docs/spec/`.
+Its verdict feeds the skill that owns the decision: `shape` when it settles how a feature behaves or is built, `architect` when it settles a module's shape. This skill does not edit `docs/`.
 
 ## 1. Name the question and pick a branch
 
@@ -27,7 +27,7 @@ Ask when the question is ambiguous: a wrong pick wastes the whole prototype. Whe
 3. **No persistence by default.** State lives in memory. Persistence is what a prototype might check, not what it leans on. When the question is about storage, use a scratch database or local file whose name says `PROTOTYPE-wipe-me`.
 4. **Skip the polish.** No tests, no error handling beyond what keeps it running, no abstractions, no "what if we later need X". It answers one question, fast.
 5. **Surface the state.** After every action (logic) and on every variant switch (UI), show the full relevant state, so the user sees what changed.
-6. **Speak the domain.** Labels, states, and actions use the terms in `docs/GLOSSARY.md` when the repo has one, not the code's internal names.
+6. **Speak the domain.** Labels, states, and actions use the terms the product's docs use, not the code's internal names.
 
 ## 3. Hand it over
 
@@ -48,7 +48,7 @@ When the prototype has answered its question:
    ```
 
    When a file mixes the user's own changes with prototype code, ask before staging it. Do not push unless asked. Stop the dev server you started and delete `.scratch/prototype/<slug>/`.
-3. **The decision**, which goes to the skill that owns it: name `feature-new` or `feature-iterate` for a behavior, `architect` or `to-implement-spec` for a shape, with the verdict and the branch name. When the user asks to fold it into the real code now, rewrite it properly there; prototype code was written without tests or error handling. The pure logic module from a logic prototype is the exception: it was written to be lifted.
+3. **The decision**, which goes to the skill that owns it: name `shape` for a feature, `architect` for a module's shape, with the verdict and the branch name. When the user asks to fold it into the real code now, rewrite it properly there; prototype code was written without tests or error handling. The pure logic module from a logic prototype is the exception: it was written to be lifted.
 4. **The issue.** When the work has an issue, offer to leave a comment that points to the branch and states the verdict. Post it only when the user agrees.
 
 ## Report

@@ -1,6 +1,6 @@
 ---
 name: architecture-review
-description: "Review a codebase's architecture across the whole project against golden rules of good design: the universal rules the project skill writes into AGENTS.md (no spaghetti control flow, clear one-way layering, deep modules, effects at the edges, defend only the real case), the repo's own Project rules, and each subsystem's domain rules (reads apart from writes in data processing, one writer per table in a service, one owner per state in a UI client, a small surface in a library). Judged by reading, then for extensibility (where the next likely changes land) and explainability (whether the code answers a newcomer's questions). Lists each guard, fallback, retry, or compatibility path that no one reaches, for removal. Writes a self-contained HTML report outside docs/ with ranked directions: a refactor goes to to-implement-spec, a direction that needs features goes to polaris. Use for a periodic whole-codebase review, or to find over-defense and over-design (过度防御, 过度设计). Not for a diff, a PR, or debugging."
+description: "Review a codebase's architecture across the whole project against golden rules of good design: the universal rules the project skill writes into AGENTS.md (no spaghetti control flow, clear one-way layering, deep modules, effects at the edges, defend only the real case), the repo's own Project rules, and each subsystem's domain rules (reads apart from writes in data processing, one writer per table in a service, one owner per state in a UI client, a small surface in a library). Judged by reading, then for extensibility (where the next likely changes land) and explainability (whether the code answers a newcomer's questions). Lists each guard, fallback, retry, or compatibility path that no one reaches, for removal. Writes a self-contained HTML report outside docs/ with ranked directions: a refactor or a direction goes to shape. Use for a periodic whole-codebase review, or to find over-defense and over-design (过度防御, 过度设计). Not for a diff, a PR, or debugging."
 disable-model-invocation: true
 ---
 
@@ -18,7 +18,7 @@ The rules come from three places:
 
 When they disagree, the repo's own rule wins, then the domain's *Not a break here*, then the universal rule, and the report says so. A rule none of the three states is `taste`, written at the end of the report, outside the ranked list.
 
-A diff or PR review is `diff-review`. A bug is `code-bugfix`. A new feature is `feature-new`, changing one `feature-iterate`. A chosen refactor's spec is `to-implement-spec`. A long-range goal is `polaris`. Repo principles are `project`.
+A diff or PR review is `diff-review`. A bug is `code-bugfix`. A new feature or a change to one is `shape`. A chosen refactor's plan is `shape`. Repo principles are `project`.
 
 ## 1. Pin what you read
 
@@ -34,7 +34,7 @@ Run files (agent reports, tool output, notes) go in `.scratch/architecture-revie
 
 ## 2. Claims and entry points
 
-Read README, `AGENTS.md` or `CLAUDE.md`, `docs/` (skip `docs/spec/archived/`), and any architecture or design notes. Write each design promise in one line ("plugins never import the core"), marked `written` with its file and line. Then infer the claims the structure implies (directory names, layer names, a `core/` beside `features/`), marked `inferred` with the paths it follows from ([principles/show-the-evidence.md](principles/show-the-evidence.md)). A broken claim ranks above a broken universal rule.
+Read README, `AGENTS.md` or `CLAUDE.md`, `docs/`, and any architecture or design notes. Write each design promise in one line ("plugins never import the core"), marked `written` with its file and line. Then infer the claims the structure implies (directory names, layer names, a `core/` beside `features/`), marked `inferred` with the paths it follows from ([principles/show-the-evidence.md](principles/show-the-evidence.md)). A broken claim ranks above a broken universal rule.
 
 List the real entry points: CLI commands, routes, UI screens, jobs, exported API ([references/tools.md](references/tools.md)).
 
@@ -83,7 +83,7 @@ What is not a finding:
 
 For each subsystem that matters:
 
-**Extensibility: where the next changes land.** Name the two or three changes it is most likely to face next: from `docs/polaris/`, feature docs with `Status: decided`, open issues, and the kind of change recent commits keep making. For each, say where it would land today: which modules it edits, whether it changes the core's control flow, what it must know about other modules, and which rule breaks stand in its way. Say what to change first so it becomes one module's business. Name one change that would stay local today.
+**Extensibility: where the next changes land.** Name the two or three changes it is most likely to face next: from the capabilities `docs/README.md` lists and has no page for yet, open issues, and the kind of change recent commits keep making. For each, say where it would land today: which modules it edits, whether it changes the core's control flow, what it must know about other modules, and which rule breaks stand in its way. Say what to change first so it becomes one module's business. Name one change that would stay local today.
 
 **Explainability: whether the code answers a reader.** Name the two or three questions a newcomer asks: where is X decided, what happens when Y fails, which of these two modules do I change. Follow each from its entry point and say whether its names, layering, and interfaces answer it, or the answer needs reading implementations across modules. Then say what would make the code explain itself: a name that states the invariant, a boundary that gathers scattered logic, a comment at the interface where the code cannot.
 
@@ -123,9 +123,9 @@ Direction:  split, pin
 Check:      re-read jobs/nightly: the read stage has no write; orders_daily has one writer
 ```
 
-Rank the directions by what the next likely change needs (an item that unblocks a change from step 6 first), then by how central the break is (entry path or core before a leaf), then how widespread, then what must land first. The ranking is an order, not a plan: no dates, owners, estimates, or phases. The review names the direction, not the interface. The item the user picks goes to `to-implement-spec` as a refactor. A direction that needs features of its own goes to `polaris` as an architecture goal.
+Rank the directions by what the next likely change needs (an item that unblocks a change from step 6 first), then by how central the break is (entry path or core before a leaf), then how widespread, then what must land first. The ranking is an order, not a plan: no dates, owners, estimates, or phases. The review names the direction, not the interface. The item the user picks goes to `shape` as a refactor.
 
-A defense judged Delete or Lower is a row, not a finding: one per place, with an id (`D1`, `D2`, ...), in the 可删除的防御 table. Delete rows come first, then Lower, each group ordered by the code it removes. The ranked list carries the table as one item. Rows the user picks go on together: Delete rows to `to-implement-spec` as one refactor (`Feature: none`, since no one meets the case), and Lower rows to `feature-iterate`, since a user who meets the case gets a different answer.
+A defense judged Delete or Lower is a row, not a finding: one per place, with an id (`D1`, `D2`, ...), in the 可删除的防御 table. Delete rows come first, then Lower, each group ordered by the code it removes. The ranked list carries the table as one item. Rows the user picks go on together: Delete rows to `shape` as one refactor, and Lower rows to `shape` as a change to the feature, since a user who meets the case gets a different answer.
 
 ```
 D1  src/store/open.ts:18  checks that dbPath is not empty, and falls back to ./data.db

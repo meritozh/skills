@@ -23,7 +23,7 @@ Look in this order:
 
 1. Issue references in the commit messages (`#123`, `Closes #45`, GitLab `!67`).
 2. A path the user passed.
-3. The feature doc and implement spec the branch delivers (`docs/feature/<slug>.md`, `docs/spec/<slug>.md`), or a spec under `specs/` or `.scratch/` matching the branch. A branch that finishes the work moved its spec to `docs/spec/archived/<YYYY-MM-DD>-<slug>.md`; read it there. It is the one archived spec a review reads.
+3. The shape plan for the branch, `.scratch/shape/<slug>.md`, and the `docs/guide/` page the branch adds or changes; or a spec under `specs/` matching the branch.
 4. Otherwise ask. If the user says there is no spec, skip the Spec sub-agent and report "no spec available".
 
 ## 3. Standards sources

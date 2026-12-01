@@ -1,5 +1,5 @@
 interface:
   display_name: "Go Work"
-  short_description: "Carry out an implement spec step by step"
+  short_description: "Build a shape plan step by step"
 policy:
   allow_implicit_invocation: true

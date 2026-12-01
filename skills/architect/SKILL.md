@@ -1,6 +1,6 @@
 ---
 name: architect
-description: "Design the shape of a non-trivial change before writing code: trace every part of the system it touches, sketch two different shapes as real types, signatures, and module boundaries, pick the one where each piece of state has one owner, each task has one way to do it, and callers need to know least, then write that skeleton and stay with the implementation, redesigning instead of patching when workarounds repeat. Use when the user runs /architect or asks to architect or design a change before coding (先设计再写, 设计一下结构). Not for a documented feature that needs an implement spec (to-implement-spec), a large or contested design (arena), a question that has to be felt (prototype), or a whole-codebase review (architecture-review)."
+description: "Design the shape of a non-trivial change before writing code: trace every part of the system it touches, sketch two different shapes as real types, signatures, and module boundaries, pick the one where each piece of state has one owner, each task has one way to do it, and callers need to know least, then write that skeleton and stay with the implementation, redesigning instead of patching when workarounds repeat. Use when the user runs /architect or asks to architect or design a change before coding (先设计再写, 设计一下结构). Not for a feature with a shape plan (shape, go-work), a large or contested design (arena), a question that has to be felt (prototype), or a whole-codebase review (architecture-review)."
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ User-invoked only: follow this skill only when the user ran `/architect`. When t
 
 Make the shape a choice: trace what the change touches, sketch two shapes, pick one on stated grounds, write it as a skeleton, then hold the implementation to it until it is done or proves wrong.
 
-A feature with a doc in `docs/feature/`, whose shape another agent builds, is `to-implement-spec`. A question that has to be felt, not argued ("does this state model hold up", "what should this look like"), is `prototype`. A review of the whole codebase is `architecture-review`. A large or contested design is `/arena`: name it and stop. It is contested when it crosses several subsystems, more than one module could reasonably own the state, the user and you disagree on the shape, or a wrong shape is expensive to undo.
+A feature that gets a doc page and a build plan is `shape`. A question that has to be felt, not argued ("does this state model hold up", "what should this look like"), is `prototype`. A review of the whole codebase is `architecture-review`. A large or contested design is `/arena`: name it and stop. It is contested when it crosses several subsystems, more than one module could reasonably own the state, the user and you disagree on the shape, or a wrong shape is expensive to undo.
 
 ## 1. Trace
 

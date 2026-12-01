@@ -10,7 +10,7 @@ User-invoked only: follow this skill only when the user ran `/code-bugfix`. When
 
 Prefix your first line with 🥷 inline, not as its own paragraph.
 
-A diff review is `diff-review`, a whole-codebase review `architecture-review`, and a change to how the product looks `ui-design`. When exploring an area, first read its `docs/feature/` file, its open spec in `docs/spec/` (not `archived/`), and `docs/GLOSSARY.md`.
+A diff review is `diff-review`, a whole-codebase review `architecture-review`, and a change to how the product looks `ui-design`. When exploring an area, first read its page under `docs/`.
 
 ## Ground rules
 

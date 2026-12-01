@@ -23,7 +23,7 @@ Every name in a visual is a claim, and follows [principles/show-the-evidence.md]
 
 - Read the code the visual shows in this session. Every file, function, component, prop, and state carries its real name, and every path is a real path.
 - Draw a change from the diff (`git diff`, or the change the caller names), not from memory of the conversation.
-- Use the terms in `docs/GLOSSARY.md` when the repo has one.
+- Use the terms the product's docs use.
 - Keep only the calls, files, props, states, and boundaries the reader needs for the current question, or to choose between the options on the table. Drop the rest, even when true. A dozen Mermaid nodes is the ceiling: past that, split it or use a tree.
 
 ## Forms

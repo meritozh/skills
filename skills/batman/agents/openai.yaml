@@ -1,5 +1,5 @@
 interface:
   display_name: "Batman"
-  short_description: "Battle a goal, feature doc, or spec before it is built"
+  short_description: "Battle a build plan's approach, abstractions, and code"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

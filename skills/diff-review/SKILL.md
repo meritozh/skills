@@ -1,17 +1,18 @@
 ---
 name: diff-review
-description: "Reviews only the diff: a PR, uncommitted changes, or a change since a fixed point. Standards against the repo and a smell baseline, spec against the originating issue. Use when asked to review a diff before merge. Not for a whole-codebase review, root-cause debugging, shipping, or prose."
+description: "Reviews only the diff: a PR, uncommitted changes, or a change since a fixed point. Standards against the repo and a smell baseline, spec against the originating issue. User-invoked only: use when the user runs /diff-review on a diff before merge. Not for a whole-codebase review, root-cause debugging, shipping, or prose."
+disable-model-invocation: true
 ---
 
 # Diff review
 
-Run on `/diff-review`, a matching request, or a hand-off from another skill such as `rpi`. Started without `/diff-review`, say so in one line, with the reason. Work that belongs to another skill: say which and why, then switch to it, or name it (for example `/code-bugfix`) and stop.
+User-invoked only: follow this skill only when the user ran `/diff-review`. No other skill starts it, `rpi` included. When the work belongs to another skill, name it (for example `/code-bugfix`), say why, and stop. Do not invoke it yourself.
 
 Prefix your first line with 🥷 inline, not as its own paragraph. Do not trigger a host built-in `/review` from here.
 
 Find what would hurt after this diff merges. The surface is the changed hunks, untracked files that belong to the change, and a sibling only when the diff fixes one instance of a shape. Other files are context, not findings.
 
-Report only: never edit, commit, push, comment, merge, or close anything. The review writes only its round files, under `.scratch/diff-review/<slug>/`, where `<slug>` is the branch name with `/` replaced by `-` (for a PR, its head branch), as [references/scratch.md](references/scratch.md) says. A bug is `code-bugfix`, a whole-codebase review `architecture-review`, an unconfirmed feature or change `feature-new` or `feature-iterate`, an implement spec `to-implement-spec`, repo principles `project`.
+Report only: never edit, commit, push, comment, merge, or close anything. The review writes only its round files, under `.scratch/diff-review/<slug>/`, where `<slug>` is the branch name with `/` replaced by `-` (for a PR, its head branch), as [references/scratch.md](references/scratch.md) says. A bug is `code-bugfix`, a whole-codebase review `architecture-review`, an unshaped feature or change `shape`, repo principles `project`.
 
 Work steps 1 to 9 in order. For "review since X", a pinned commit, branch, or tag, or "standards versus spec", run step 1, then [references/two-axis.md](references/two-axis.md) in place of steps 2 to 9.
 
