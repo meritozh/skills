@@ -79,7 +79,7 @@ You did not write it, and you have not seen the conversation that did. Read it a
 Read <absolute path of this skill's references/prosecution.md> and follow it: read the doc whole, read what it must agree with and the code its claims lean on, work every lens for its kind, and raise each objection that passes the gate, in its format, blockers first.
 [Spec with landed steps only:] Steps <numbers> have landed. Battle only the other steps and the interfaces they use.
 [Later battle only:] This is battle <n>. Lines <numbers> answer objections <#…> of battle <k>: check only that each closes its objection, and raise a new objection against them only as a blocker. Battle lines <numbers> in full. Do not raise again: <objections refuted or overruled>.
-[Third battle only:] This is the last battle of this doc. Raise blockers and majors only.
+[Last battle only:] This is the last battle of this doc. Raise <blockers and majors | blockers> only.
 Do not edit any file. Do not soften an objection to be fair, and do not add a weak one to look strict.
 
 Write the objections, then the lenses line, to .scratch/batman/<kind>-<slug>/prosecution-<battle>.md.
@@ -104,6 +104,8 @@ The defender answers every objection with exactly one of:
 - **This session defends:** answer every objection in one pass, written to `defense-<battle>.md`. Refute only with a citation, concede only with the text. Do not concede to end sooner, or defend a line because you wrote it. An objection whose scenario no user or caller reaches fails the gate: refute it, and do not add a case to the doc for it.
 - **The user defends:** send the objections, then ask one question per objection. For a group answer ("fix the minors"), write and show each replacement text before applying. Ask again only about an objection left unanswered.
 - **Either way,** the text of a Fix, or the recommendation of an Open answer, for a real case takes the lowest rung of the ladder in [principles/defend-the-real-case.md](principles/defend-the-real-case.md). For a case off the main path, that is one line in `Not this`, or a refusal when the case would lose the user's data. Text that adds a mechanism (a traversal, a quarantine, a receipt, a retry, a fallback) is Open, never Fix: the user decides it.
+- **Severity is checked, not taken.** A blocker is about the main path: built as written, it does not work, loses or exposes the user's data, or cannot be built. An objection labeled blocker whose case is off the main path, or past the scale the project has, is a major at most. In a battle limited to blockers, it still gets one of the answers above: Refute when no user reaches it, a Fix that refuses the case when it would lose the user's data, and otherwise Out of scope, closed by a `Not this` line.
+- **No new requirements.** A Fix adds no requirement, acceptance check, or case beyond what its objection needs. An objection that asks for accessibility, a platform, or polish the project's rules do not state is Out of scope, closed by a `Not this` line ([principles/land-the-feature.md](principles/land-the-feature.md)).
 
 ### 5. Press
 
@@ -114,7 +116,7 @@ Batman answers each refutation, out-of-scope answer, and fix once: **accept**, o
 
 ### 6. Rule
 
-Send the battle in the [Output](#output) shape, then ask: one question per open answer and per dispute, and one multi-select question naming the fixes to apply, recommended all. Each needs a ruling, and the fixes need a yes. A ruling against an objection marks it `overruled` in the record.
+Send the battle in the [Output](#output) shape, then ask: one question per open answer and per dispute, and one multi-select question naming the fixes to apply, recommended all. Each needs a ruling, and the fixes need a yes. A ruling against an objection marks it `overruled` in the record. A caller that applies agreed fixes itself, such as `rpi`, asks only about the open answers and the disputes.
 
 If the user stops early, list the open objections and write nothing.
 
@@ -147,9 +149,9 @@ Do not commit. Show what changed.
 
 A later `/batman` on the same doc battles only the changed lines, and never re-raises an objection refuted or overruled. A changed line that answers an earlier objection is checked only for whether it closes that objection, and a new objection against it must be a blocker ([principles/cap-the-loop.md](principles/cap-the-loop.md)). A line changed for another reason, such as a back edge, is battled in full. The brief's later-battle line names both sets. While `state.md` exists, take the battle count, the last hash, and those objections from it, not from the conversation. A caller that keeps its own record, such as `rpi`'s ledger, gives the count.
 
-One doc gets three battles at most ([principles/cap-the-loop.md](principles/cap-the-loop.md)). No doc is perfect, and a doc battled until nothing is left never gets built. So:
+One doc gets three battles at most ([principles/cap-the-loop.md](principles/cap-the-loop.md)). No doc is perfect, and a doc battled until nothing is left never gets built. A caller may set a smaller budget, such as `rpi`'s one battle per doc with blockers only; its brief names that battle as the last. So:
 
-- The third battle is the last. Its prosecutor raises blockers and majors only.
+- The third battle, or the last one a caller's budget allows, is the last. Its prosecutor raises blockers and majors only, or blockers only when the caller says so.
 - Its rulings are final. The user rules on each objection left: fix it with no further battle, carry it as `overruled`, or rework. A third battle that still finds new blockers recommends rework: write down the premise the doc keeps failing on ([principles/attack-the-premise.md](principles/attack-the-premise.md)) and name `/polaris`, `/feature-iterate`, or `/to-implement-spec`, with that premise as its starting point.
 - A fourth battle of the doc does not run. Say that the cap is reached, list the lines changed since the third battle as risks the user carries, and name the next step from the [Output](#output) table.
 

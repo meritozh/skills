@@ -18,5 +18,5 @@
 - A code change that makes a doc untrue updates the doc in the same commit. A removed feature removes its doc.
 - Outside `docs/spec/archived/`, no dated files, changelogs, or second files for one subject. History lives in git.
 - The current state must be allowed by Project status for breaking changes and persisted data.
-- A goal, feature doc, or spec is battled three times at most before it is built from. No design is perfect: after the third battle, the user rules once on what is left (fix it, carry it as a risk, or rework), and the doc is not battled again.
+- A goal, feature doc, or spec is battled three times at most before it is built from, and once per feature line under `rpi`. No design is perfect: after the last battle, the user rules once on what is left (fix it, carry it as a risk, or rework), and the doc is not battled again.
 - Rules for agents live in `AGENTS.md`, not in `docs/`.

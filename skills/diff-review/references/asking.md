@@ -6,7 +6,9 @@ A fact that running something would settle is not a question either. Whether a l
 
 A recommendation is a judgment, not agreement. When the honest answer is to drop the idea, cut the scope, or not build it, recommend that, and say why.
 
-A recommendation is not a decision. When a choice would be settled, or the work would move to its next stage, on an answer you recommend, ask, even when it is the only reasonable answer: the user confirms it in one pick. Only the user's answer moves the work on.
+The user takes the recommended answer most of the time, so the recommendation is usually the decision. Recommend the lightest answer that keeps the main path working: a `Not this` line, a known limit, a cut, or a later feature line. Recommend a heavier one (a fix, a check, another round, a new mechanism) only when the lighter one would lose or expose the user's data or break the main path, and say which in its reason.
+
+Not every choice is the user's. Ask about what the user owns: what a user of the product meets, what is in or out of scope, a step that cannot be undone (a migration of stored data, deleting the user's files, a publish), and their sign-off on what they will see. Ask those even when there is only one reasonable answer. Decide the rest yourself, such as moving to the next stage, applying a fix already agreed, or choosing between two ways to build the same behavior: say what you chose in one line and go on. The user can stop you at any point.
 
 Without a question tool, write the questions as text and end the turn.
 

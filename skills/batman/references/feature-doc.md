@@ -8,6 +8,8 @@ The doc is reference, in the present tense. `## Decisions` is its one explanatio
 
 Before the doc is `decided`, every item is settled or is a `Not this` line. An item that has nothing to say for this feature, such as Keeps for a read-only view, is left out.
 
+The doc decides the main path and the failures a user meets in normal use. A rare case, a platform the project does not ship on, and accessibility beyond what the project's rules state get one `Not this` line each, not a Behavior line ([principles/land-the-feature.md](../principles/land-the-feature.md)). The doc fits in about two screens, 80 lines. A longer one is two features, or holds detail that belongs in the spec or in `Not this`.
+
 | Item | Heading | Settles |
 | --- | --- | --- |
 | Who | `### Who can use it` | Who can use it, and the permission they need |

@@ -30,7 +30,7 @@ Stop at the list. Do not write feature docs, specs, or code. Setting or changing
    ```
 
    A feature doc or code that already does it makes the line `Iterate`.
-4. **Put a usable slice first.** The first features give a user something to use end to end, however thin, unless the route says otherwise ([principles/experience-first.md](principles/experience-first.md)). A feature that only prepares for later ones does not come first.
+4. **Put a usable slice first.** The first features give a user something to use end to end, however thin, unless the route says otherwise ([principles/experience-first.md](principles/experience-first.md)). The first one carries what the user named as the point of the goal (the data they asked to see, the action they asked for) on its thinnest path: one way in and the main path. Search, history, settings, and toggles around it are later lines. A feature that only prepares for later ones does not come first.
 5. **Check coverage.** Every part has at least one feature, and every feature serves one part. Each part's `Done when` is reached by its features and nothing more. A part no feature can cover, such as a data migration or a vendor contract: name it, and ask whether it becomes a step in one feature's spec or the route changes in `polaris`.
 6. **Align the terms.** Name each feature in glossary terms. A new noun follows "Before adding a term" in [references/glossary.md](references/glossary.md). A conflict becomes a question.
 

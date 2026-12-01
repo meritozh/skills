@@ -85,7 +85,7 @@ Every line says one thing a builder can build and someone can check.
 ### Goal
 
 - The goal is an outcome for a user or the project, not a thing to build ("Ship a plugin API" is a part).
-- The signal is something a named person could observe, somewhere they look, with a number when one exists. An unobservable signal is a blocker.
+- The signal is something a named person could observe, somewhere they look. An unobservable signal is a blocker. Do not ask for a number, a repeat count, or a way to measure that the user did not give.
 
 ### Route
 
@@ -214,6 +214,7 @@ Not objections:
 - A case that only a user, entry point, load, or concurrency the project does not have can reach, or that needs two independent failures at once, the code paused at a chosen line, or another program changing the files at a chosen moment.
 - A case that needs state the doc's target does not include, such as books already in the library, for a first import into an empty one.
 - In a later battle, a new minor or major against a line that answers an earlier objection. Only a blocker there is raised.
+- Accessibility, a platform, or polish that the project's rules do not state, and an acceptance check only a person can run ([principles/land-the-feature.md](../principles/land-the-feature.md)).
 - A feature or step the prosecutor would like to add.
 - Preferring a rejected option.
 
