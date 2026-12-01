@@ -5,7 +5,7 @@ Pick the model for an agent by what its job produces:
 | The job produces | Model | Effort |
 | --- | --- | --- |
 | Talk with the user, and the decisions and docs that need that talk | the user's own session (Claude Opus 5.5) | the user's setting |
-| Candidates for someone to choose from: interface shapes, design concepts | `gpt-6.2-astra` | `xhigh` |
+| Candidates for someone to choose from: interface shapes, design concepts | `claude-opus-5-5` | `xhigh` |
 | Facts: code read, a search, research | `gpt-6.2-sol` | `high` |
 | Code: a feature step, a test, a fix | `gpt-6.2-sol` | `xhigh` |
 | A judgment: objections, a review, a score, a walkthrough | `gpt-6.2-astra`, or `claude-opus-5-5` when astra made what is judged | `xhigh` |

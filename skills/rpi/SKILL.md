@@ -43,7 +43,7 @@ Each feature line spends these, counted in the ledger ([principles/cap-the-loop.
 | Spec | Six steps |
 | Run time | Four hours for a feature line, one hour for a parity row, from its first doc or job to its build, not counting time spent waiting for the user |
 
-When a budget runs out, nothing runs again. The next checkpoint offers `Ship what works (Recommended)`, `Cut scope`, and `Stop`, and lists what is left as risks the user carries. Shipping what works keeps what the line built and moves on: to the next feature line or parity row, or to the [code gate](#code-gate) after the last.
+When a budget runs out, nothing runs again. The next checkpoint offers `Ship what works (Recommended)`, `Cut scope`, and `Stop`, and lists what is left as risks the user carries. Shipping what works keeps what the line built, writes the line `built, budget spent` to the ledger, and moves on: to the next feature line or parity row, or to the [code gate](#code-gate) after the last.
 
 Each run has one branch and one PR: a goal and a parity table too, however many feature lines or rows they hold.
 
@@ -62,7 +62,7 @@ Everything else, such as moving from a doc to the next stage, starting the build
 
 ## Setup
 
-1. **Models.** Check that this session is not on a `gpt-6.2-*` model ([Roles](#roles)). Call `orchestrator_capabilities` once, and confirm that `gpt-6.2-sol`, which every run needs, is listed and can run a child task. With it missing, say so and stop. Any other model a job needs, such as astra for a stage skill's candidates, is checked before that job. Never fall back to another model or to native subagents. Each child gets its row's effort unless the user names one.
+1. **Models.** Check that this session is not on a `gpt-6.2-*` model ([Roles](#roles)). Call `orchestrator_capabilities` once, and confirm that `gpt-6.2-sol`, which every run needs, is listed and can run a child task. With it missing, say so and stop. Any other model a job needs, such as `claude-opus-5-5` for a stage skill's candidates, is checked before that job. Never fall back to another model or to native subagents. Each child gets its row's effort unless the user names one.
 2. **The tree.** `git status --short --branch`. Name uncommitted changes that are not this work's docs, and never stage them.
 3. **Where the work stands.** Derive the next stage from the repo, not memory ([principles/make-operations-idempotent.md](principles/make-operations-idempotent.md)):
 
@@ -76,7 +76,7 @@ Everything else, such as moving from a doc to the next stage, starting the build
 
    | The repo shows | Start at |
    | --- | --- |
-   | Nothing for this work | [Route](#route) |
+   | No doc, ledger, or table for the work the user named | [Route](#route) |
    | The user asks to work from the notes | `note` digest; each note picked becomes a route |
    | A ledger whose last `gate code` line hands the code to the user | the [PR](#pr) |
    | A `.scratch/batman/<kind>-<slug>/state.md` whose last verdict is `back to /<skill>` | that skill, with batman's hand-off; the line's doc gate stays passed |
@@ -93,7 +93,7 @@ Everything else, such as moving from a doc to the next stage, starting the build
    | An open spec | the [build](#build), which resumes `go-work` |
    | A spec archived on this branch, with no PR open for it | the [code gate](#code-gate) |
 
-   Take the first row that fits, from the top, and say which in one line. Then read the ledger, `.scratch/rpi/<slug>/state.md`, for budgets spent, rulings, and accepted risks; where it disagrees with the repo, the repo wins.
+   The rows read only the docs, ledger, and table of one work: the work the user named, or, on a bare `/rpi`, the newest ledger's. An active goal, or any other work's doc, does not fit a row for work it does not hold. Take the first row that fits, from the top, and say which in one line. Then read the ledger, `.scratch/rpi/<slug>/state.md`, for budgets spent, rulings, and accepted risks; where it disagrees with the repo, the repo wins.
 
 ## Route
 
@@ -190,7 +190,7 @@ A stage that runs again changes only what the failure touched. A doc changed aft
 
 ## Build
 
-1. On the default branch, `git switch -c <slug>`. A goal's first feature line creates the branch with the goal's slug; every later line stays on it.
+1. The run's first build creates the branch: on the default branch, `git switch -c <slug>`, with the goal's slug for a goal. Every later feature line of the goal builds on that branch, without switching.
 2. Commit the goal, the feature doc, the design docs under `docs/design/`, the spec, `docs/GLOSSARY.md`, and `docs/NOTES.md`, whichever changed, as one docs commit. Stage only those paths. Record `start=$(git rev-parse HEAD)`.
 3. `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "go-work: <slug>"`:
 
