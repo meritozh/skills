@@ -63,19 +63,8 @@
       ]
     },
     {
-      "path": "references/models.md",
-      "skills": [
-        "architect",
-        "arena",
-        "diff-review",
-        "architecture-review",
-        "ui-design"
-      ]
-    },
-    {
       "path": "references/scratch.md",
       "skills": [
-        "architect",
         "arena",
         "diff-review",
         "architecture-review",
@@ -86,68 +75,15 @@
       ]
     },
     {
-      "path": "principles/attack-the-premise.md",
-      "skills": [
-        "arena",
-        "diff-review",
-        "code-bugfix"
-      ]
-    },
-    {
-      "path": "principles/prove-it-works.md",
-      "skills": [
-        "prototype",
-        "architect",
-        "arena",
-        "diff-review",
-        "show-me",
-        "code-bugfix"
-      ]
-    },
-    {
       "path": "principles/explain-the-number.md",
       "skills": [
-        "arena",
-        "diff-review",
-        "code-bugfix",
-        "architecture-review"
+        "diff-review"
       ]
     },
     {
       "path": "principles/test-behavior.md",
       "skills": [
-        "architect",
-        "diff-review",
-        "code-bugfix"
-      ]
-    },
-    {
-      "path": "principles/subtract-before-you-add.md",
-      "skills": [
-        "project",
-        "architect",
-        "code-bugfix",
-        "architecture-review"
-      ]
-    },
-    {
-      "path": "principles/migrate-then-delete.md",
-      "skills": [
-        "architect",
-        "architecture-review"
-      ]
-    },
-    {
-      "path": "principles/separate-shared-state.md",
-      "skills": [
-        "architect",
-        "arena"
-      ]
-    },
-    {
-      "path": "principles/redesign-from-first-principles.md",
-      "skills": [
-        "architect"
+        "diff-review"
       ]
     },
     {
@@ -157,71 +93,38 @@
       ]
     },
     {
-      "path": "principles/compare-real-options.md",
-      "skills": [
-        "prototype",
-        "architect",
-        "arena"
-      ]
-    },
-    {
       "path": "principles/guard-the-context.md",
       "skills": [
-        "arena",
-        "diff-review",
-        "architecture-review"
-      ]
-    },
-    {
-      "path": "principles/encode-lessons.md",
-      "skills": [
-        "project",
-        "diff-review",
-        "code-bugfix",
-        "architecture-review"
+        "diff-review"
       ]
     },
     {
       "path": "principles/show-the-evidence.md",
       "skills": [
-        "architect",
-        "arena",
-        "diff-review",
-        "show-me",
-        "code-bugfix",
-        "architecture-review",
-        "ui-design"
+        "diff-review"
       ]
     },
     {
       "path": "principles/cap-the-loop.md",
       "skills": [
-        "project",
         "diff-review"
       ]
     },
     {
       "path": "principles/defend-the-real-case.md",
       "skills": [
-        "architect",
         "arena",
         "diff-review",
-        "architecture-review",
-        "ui-design"
+        "architecture-review"
       ]
     },
     {
       "path": "principles/LICENSE",
       "skills": [
-        "project",
         "prototype",
-        "architect",
         "arena",
         "diff-review",
-        "show-me",
-        "code-bugfix",
-        "architecture-review",
-        "ui-design"
+        "architecture-review"
       ]
     }
   ]

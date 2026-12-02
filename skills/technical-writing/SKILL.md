@@ -84,16 +84,13 @@ The modes:
 
 ## Procedure
 
-For a doc handed over by another skill, or a file the user names:
+For a doc another skill hands over, or a file the user names:
 
-1. **Name the doc's reader and mode** from the table. A doc outside the table: pick the mode from what its reader does with it.
-2. **Fix the anchors.** Skills read some lines by their exact form. Keep them as they are: the headings the doc's template names, the numbered steps and their `Check:` lines of a build plan, trailers, links, paths, and code.
-3. **Rewrite** each section against [Not a record, not a roadmap](#not-a-record-not-a-roadmap), its mode, and [Sentences](#sentences).
-4. **Run `unslop`** on the result.
-5. **Check the meaning.** Compare old and new claim by claim: nothing added, nothing dropped, no number changed. A sentence with two readings that the doc does not settle is not yours to settle. Under the skill that owns the doc, it becomes an open question. Otherwise, ask the user which reading holds.
-6. **Report** one line per kind of change, such as `history removed: 3 lines`, `labels to prose: ## Route`, `unslop 19 ×4`.
-
-A skill that hands a doc over goes on with the rewritten doc. This skill asks nothing of the user except a reading the doc does not settle.
+1. Name the doc's reader and mode from the table. For a doc outside the table, pick the mode from what its reader does with it.
+2. Keep every anchor a skill reads as it is: the headings the doc's template names, the numbered steps and their `Check:` lines of a build plan, trailers, links, paths, and code.
+3. Rewrite, then run `unslop` on the result.
+4. Compare old and new claim by claim: nothing added, nothing dropped, no number changed. A sentence with two readings that the doc does not settle is not yours to settle: ask whoever owns the doc.
+5. Report one line per kind of change, such as `history removed: 3 lines`, `labels to prose: ## Route`, `unslop 19 ×4`.
 
 ## Source
 

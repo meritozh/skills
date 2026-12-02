@@ -1,81 +1,62 @@
 ---
 name: rpi
-description: "Land one feature from an idea to a PR in T3 Code: shape writes the product doc page and the build plan, you review them or run /batman, sol builds the plan with go-work, you review the diff or run /diff-review, sol makes the fixes you pick, and pr opens the PR. One feature, one branch, one PR per run; a goal of several features is a list in docs/README.md that each run takes one line from. The run asks you at the scope, the two gates, and the PR, and never starts batman or diff-review itself. User-invoked only: use when the user runs /rpi in T3 Code. Not outside T3 Code, or for a bug (code-bugfix)."
+description: "Turn on model routing for this T3 Code session: after it, the work of every skill goes to the model that suits what the work produces, through T3's delegate_task. Talk, decisions, and docs stay in this session; code (go-work, code-bugfix, fixes from a review) goes to sol; judgments (diff-review, batman's prosecutor, a reviewer) go to astra; candidates to choose from go to opus. Holds the table of models, how to brief each one, and how to check what comes back. It runs no step and changes no skill: the user still runs each skill. User-invoked only: use when the user runs /rpi in T3 Code."
 disable-model-invocation: true
 ---
 
 # rpi
 
-User-invoked only: follow this skill only when the user ran `/rpi`, in T3 Code. Never start it yourself.
+User-invoked only: follow this file only when the user ran `/rpi`. Never start it yourself.
 
-```
-idea ─► shape ─► [you: doc page + plan, or /batman] ─► sol: go-work ─► [you: diff, or /diff-review] ─► sol: fixes ─► pr
-```
+`/rpi` does no work. It sets how this session runs every skill after it: which model does each job, and how the job gets there. The skills do not change and do not know this file. Text after `/rpi` is the user's next request, handled under these rules.
 
-This session conducts: it runs `shape` and `pr` itself, talks with the user, and hands the build and the fixes to a sol child through `delegate_task`. It never reads code diffs or build logs; it reads the children's reports and checks them against `git log`. It never starts `batman` or `diff-review`, in this session or in a child. Between the stops below, it moves without asking.
+Now: call `orchestrator_capabilities` once and reply with one line per model below, available or not. Without `delegate_task`, say that `/rpi` needs T3 Code, and stop.
 
-## Setup
+## Who does what
 
-1. This session runs on a Claude model; on a `gpt-6.2-*` model, say that `/rpi` runs in a Claude session and stop. Call `orchestrator_capabilities` once and confirm `gpt-6.2-sol` can run a child task; otherwise say so and stop.
-2. `git status --short --branch`. Name uncommitted changes that are not this work's files, and never stage them.
-3. Find where the work stands, from the files, and say which in one line:
+Pick the model by what the job produces.
 
-   | The repo shows | Start at |
-   | --- | --- |
-   | No `.scratch/shape/<slug>.md` for the work the user named, or a bare `/rpi` with none | [Shape](#shape) |
-   | A plan with no `## Run` line | the [doc gate](#doc-gate) |
-   | `Run: docs passed`, and steps not all landed (`git log --oneline \| grep 'step [0-9]'`) | the [build](#build) |
-   | All steps landed, no `Run: code` line | the [code gate](#code-gate) |
-   | `Run: code with you` | the [PR](#pr) |
+| The job produces | Model | Effort | Role |
+| --- | --- | --- | --- |
+| Talk with the user, and the decisions and docs that need it | this session | as set | |
+| Code: a plan's steps, a bug fix, fixes from a review | `gpt-6.2-sol` | `xhigh` | `implementation` |
+| Facts: a wide code read, a search, research | `gpt-6.2-sol` | `high` | `research` |
+| A judgment: objections, a review, a score, a walkthrough | `gpt-6.2-astra`, or `claude-opus-5-5` when astra made what is judged | `xhigh` | `review` |
+| Candidates to choose from: interface shapes, design concepts | `claude-opus-5-5` | `xhigh` | `design` |
 
-   The slug is the plan's file name. With several plans and no slug named, ask which.
+| Skill | Where it runs |
+| --- | --- |
+| `go-work`, `code-bugfix`, and a request to fix review findings or change built code | Whole, as one job on the code row |
+| `diff-review` | Whole, as one job on the judgment row |
+| `arena` | Here. One candidate each on `gpt-6.2-astra`, `gpt-6.2-sol`, and `claude-opus-5-5`; the judge on the judgment row |
+| Every other skill | Here. Each agent the skill starts (a prosecutor, a reviewer, a reader, a concept) is a job on its row |
 
-## Shape
+## Sending a job
 
-Run `shape` in this session. Its one scope question goes to the user through the question tool. When the idea is several features, shape lists them in `docs/README.md` and shapes the first; each later `/rpi` takes the next line of that list that has no doc page yet, and says which.
-
-## Doc gate
-
-Send the doc page path, the plan path, the plan's steps one line each, and its *Decisions* and *Not covered*. For a feature with a screen, say so: the user may run `/ui-design` before the build. Then ask `Docs`:
-
-- `Stop: I'll review them or run /batman (Recommended)`: append `Run: docs with you` to the plan and stop. The next `/rpi` builds; a `/batman` in between changes the plan through `/shape`, and the gate is not asked again.
-- `Build now`: append `Run: docs passed` and go on.
-- `Change something`: take the change to `shape`, then ask again.
-
-## Build
-
-1. On the default branch, `git switch -c <slug>`. Commit the doc page, and the `docs/README.md` line when it changed, as `docs: <topic>`.
-2. `delegate_task` to sol, `role: "implementation"`, `isolation: "shared"`, `title: "go-work: <slug>"`:
+1. Say it in one line before you send: `go-work → gpt-6.2-sol`.
+2. A child cannot reach the user. Settle what it would ask before you send: the slug, the base of the diff, the scope, whether a fix is authorized.
+3. `delegate_task` with the row's model, effort (option `reasoningEffort` on the Codex provider, `effort` on the Claude provider), and role. `isolation: "shared"`, so the child works in this checkout and on this branch; `worktree` only where the skill gives each agent its own. Use the harness's own subagent only when it runs the row's model at the row's effort.
+4. A whole skill: the brief opens with `$<skill> <arguments>` for a Codex child or `/<skill> <arguments>` for a Claude child, then the user's words unchanged, then the reply wanted: the skill's own report, cut to its verdict, the check and its exit code, and the paths it wrote. An agent a skill starts gets the brief the skill gives, unchanged.
+5. A request to fix or change built code has no skill. Send one job for all the items:
 
    ```text
-   $go-work <slug>
-
-   Build .scratch/shape/<slug>.md in this checkout, every step in order, as go-work says. Add nothing the plan does not name. When a step cannot be done as written, stop and report why. Reply in three lines: done | blocked at step <n>: <why>; the final check and its exit code; anything left for a person to look at.
+   Fix <findings <numbers> of <round file> | these changes: <the user's words>> in this checkout. For each: change only what the item needs, run the project's check, and commit as `fix: <what>`. Reply with one line per item: fixed <hash> | could not: <why>, then the check and its exit code.
    ```
 
-3. Check the report against `git log --oneline <default branch>..HEAD`. A blocked step goes to the user with the child's reason and two options: `Change the plan` (`shape`, then the build again from the next step) or `Stop`.
+6. A model the capabilities do not list stops that job. Say so, and let the user pick: another model, or here.
 
-## Code gate
+## Briefing each model
 
-Send `git log --oneline <default branch>..HEAD`, the final check and its exit code, and what the child left for a person. Then ask `Code`:
+A skill's text is the same for every model. What differs goes at the end of the brief.
 
-- `Stop: I'll review it or run /diff-review <default branch>..HEAD (Recommended)`: append `Run: code with you @ <short HEAD>` to the plan and stop. The next `/rpi` goes to the PR.
-- `Open the PR`: go to the PR's step 2.
-- `Change something`: the user's words go to the PR's step 1, then this gate again.
+- **`gpt-6.2-sol`** carries out a brief completely, and tends to go past it: guards, options, and tests for cases nobody named. Give it the exact scope, the paths, and the check, then end with: `Add nothing this brief does not name: no type, state, stored field, module, retry, fallback, or test. When the job needs one, stop and say why.`
+- **`gpt-6.2-astra`** reads strictly, and tends to keep finding rarer cases. Give it the bar, then end with: `Raise only what you read in the files, with file:line. No imagined load, input, or failure. Edit nothing.`
+- **`claude-opus-5-5`** works from a goal. Give it the goal, the constraints, and what done looks like. Do not give it steps.
 
-## PR
+## What comes back
 
-1. **Fixes.** Findings of a `/diff-review` round on this branch are in `.scratch/diff-review/<branch, with / as ->/round-*.md`. List the ones the user has not ruled on and ask one multi-select question naming which to fix, recommended the CRITICAL and HIGH ones. Send the picked findings, or the user's own words, to sol in one job, `role: "implementation"`, `isolation: "shared"`, `title: "fix: <slug>"`:
-
-   ```text
-   Fix <findings <numbers> of <round file> | these changes: <the user's words>> in this checkout. For each: change only what the item needs, run the project's check, and commit as `fix: <what>`. Add no type, state, stored field, module, retry, or compatibility path; when an item needs one, leave it and say why. Reply with one line per item: fixed <hash> | could not: <why>, then the check and its exit code.
-   ```
-
-   Check the reply against `git log`, then ask `Code` again with the items that could not be fixed as risks the user carries.
-2. **Open it.** Run `pr`, which pushes, opens the PR, and deletes the plan. Never force-push or merge.
-
-## Rules
-
-- Push only in the PR step. This session commits only the docs commit; sol commits the code.
-- One run is one feature. A stop at a gate ends the run until the next `/rpi`.
-- An idea outside this feature gets one line in the plan's *Not covered*, and the run goes on.
+- A reply is a claim. Check a code job against `git log --oneline <default branch>..HEAD`, and a review against the file it wrote. Do not read the diff or the logs here.
+- Relay the reply as it came, naming the model that ran it.
+- A blocked job goes to the user with the child's reason. Do not retry it on another model, and do not work around it here.
+- A child gets none of this file and does its job itself.
+- No job pushes, merges, or opens a PR. `pr` does that, in this session, when the user runs it.

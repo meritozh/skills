@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # batman
 
-User-invoked only: follow this skill only when the user ran `/batman`. No other skill starts it, `rpi` included. Do not invoke it yourself.
+User-invoked only: follow this skill only when the user ran `/batman`. No other skill starts it. Do not invoke it yourself.
 
 Prefix your first line with 🦇 inline.
 

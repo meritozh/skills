@@ -203,3 +203,19 @@ Checks:
 - Compare the machine-facing identity (a build number, a content hash, an id), falling back to the display form only when either side lacks it.
 - When the fallback stays, suppress the verdict where both strings hold the same tokens in a different arrangement.
 - Fix every channel that repeats the comparison, not only the one in the report.
+
+## Misdiagnoses seen before
+
+| What happened | Rule |
+| --- | --- |
+| Patched the wrong copy of a duplicated surface | Trace backward from what actually renders before touching a file |
+| Orchestrator said RUNNING while a stage was misconfigured | Test each pipeline stage alone |
+| A race was diagnosed as stale state | Check event timestamps and ordering before state |
+| Passed locally, failed in CI | Align runtime version, env vars, and timezone before chasing code |
+| Broke via file association, drag-drop, deep link, or proxy, not from the app | Reproduce through the user's exact entry point |
+| Fixed the reporter's setup, broke or missed the default | Say whether the fix changes the default path; prefer fixing the default |
+| Broke after a theme, mode, or locale toggle, fine after restart | Trace the toggle's recompute path; do not tune styles while state is broken |
+| Changed the algorithm, output stayed wrong | Invalidate or version persisted output from the old code in the same change |
+| Fixed one refusal reason, the same gate refused the next user for another | Give every refusing branch a distinct code, reason, and next step |
+| The user's observation and the log disagreed | Trust the observation; instrument the missing path |
+| Patched a capability-gated feature on a surface without the capability | Confirm the simulator, device, or sandbox supports it first |

@@ -6,130 +6,55 @@ disable-model-invocation: true
 
 # Diff review
 
-User-invoked only: follow this skill only when the user ran `/diff-review`. No other skill starts it, `rpi` included. When the work belongs to another skill, name it (for example `/code-bugfix`), say why, and stop. Do not invoke it yourself.
+User-invoked only: follow this skill only when the user ran `/diff-review`. No other skill starts it. Do not invoke it yourself.
 
-Prefix your first line with 🥷 inline, not as its own paragraph. Do not trigger a host built-in `/review` from here.
+Prefix your first line with 🥷 inline. Do not trigger a host built-in `/review` from here.
 
-Find what would hurt after this diff merges. The surface is the changed hunks, untracked files that belong to the change, and a sibling only when the diff fixes one instance of a shape. Other files are context, not findings.
+Find what would hurt after this diff merges. The surface is the changed hunks, the untracked files that belong to the change, and a sibling only when the diff fixes one instance of a shape. Other files are context, not findings. A bug is `code-bugfix`, the whole codebase is `architecture-review`, an unshaped change is `shape`.
 
-Report only: never edit, commit, push, comment, merge, or close anything. The review writes only its round files, under `.scratch/diff-review/<slug>/`, where `<slug>` is the branch name with `/` replaced by `-` (for a PR, its head branch), as [references/scratch.md](references/scratch.md) says. A bug is `code-bugfix`, a whole-codebase review `architecture-review`, an unshaped feature or change `shape`, repo principles `project`.
+For "review since X", a pinned commit, branch, or tag, or "standards versus spec", follow [references/two-axis.md](references/two-axis.md) in place of the review below. The rules here still hold.
 
-Work steps 1 to 9 in order. For "review since X", a pinned commit, branch, or tag, or "standards versus spec", run step 1, then [references/two-axis.md](references/two-axis.md) in place of steps 2 to 9.
+## Rules
 
-## 1. Protect the worktree
+- **Report only.** Never edit, commit, push, comment, merge, or close anything. The review writes only its round files.
+- **The worktree is the user's.** Modified, staged, and untracked files are reviewed, never moved, hidden, cleaned, or discarded. No `git switch`, `checkout`, `reset --hard`, `clean`, `stash`, or `gh pr checkout`. Read a PR's files with `git fetch origin pull/<n>/head:refs/tmp/pr-<n>` and `git show refs/tmp/pr-<n>:<path>`. For a clean tree, build in `git worktree add --detach "$TMPDIR/review-wt" HEAD` and remove it after.
+- **Pin what you reviewed.** Infer the base from the request; ask ([references/asking.md](references/asking.md)) only when two plausible bases would change the verdict. Record the base and head SHAs and the file list. When `HEAD` or the worktree moves during the review, read again before signing off. Name any file left unread.
+- **Only the real case.** A finding names the input or state that triggers it and the caller or entry point that delivers it. A trigger no caller reaches, or one that needs a load or concurrency the project does not have, is not a finding ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
+- **Risk follows paths, not size.** A diff that touches CI, release or signing, an updater, auth, billing, an installer, privilege, or a deletion path needs a human maintainer's review, named in the sign-off.
+- **Say how you know.** Run the project's own check for the changed surface and report its exit status and failing lines; with none documented, `bash <skill-base-dir>/scripts/run-tests.sh` from the target root finds a candidate. For a PR, read CI with `gh pr checks <n>`: zero check runs means nothing was verified. With no runnable check, write "based on reading the code", never "verified".
 
-Run `git status --short --branch -uall`. Modified, staged, and untracked files are user work: review them, never move, hide, overwrite, clean, or discard them.
+## The review
 
-Never run `git switch`, `git checkout`, `git reset --hard`, `git clean`, any `git stash`, or `gh pr checkout` as setup. For a clean tree, use a separate worktree (step 8).
+1. **Context.** Fill [references/project-context.md](references/project-context.md) from the repo's public files: verification commands, generated and protected files, risk paths. A documented project exception wins over this skill, and the report names it.
+2. **Depth.** Say which, from `git diff --shortstat`:
 
-## 2. Resolve the diff
+   | Depth | Size | Who reviews |
+   | --- | --- | --- |
+   | Quick | under 100 lines, 1 to 5 files; static content at any size | you |
+   | Standard | 100 to 500 lines, or 6 to 10 files | you, plus the specialists whose trigger matches |
+   | Deep | over 500 lines, over 10 files, or auth, payments, or data mutation | you, all specialists, and the adversarial pass |
 
-Infer the base from the request. Ask one question ([references/asking.md](references/asking.md)) only when two plausible bases would change the verdict.
-
-| Request | How to get the diff |
-| --- | --- |
-| Local or uncommitted work | `git diff HEAD --stat` and `git diff HEAD`; `git ls-files -o --exclude-standard` for new files; `git log @{u}..HEAD --oneline` for unpushed commits when an upstream exists |
-| A branch | `git diff <base-branch>...HEAD`; dirty files are a separate surface |
-| A PR | `gh pr view <n> --json baseRefName,headRefOid,files,body` and `gh pr diff <n>`. Files at the PR head, without a checkout: `git fetch origin pull/<n>/head:refs/tmp/pr-<n>`, then `git show refs/tmp/pr-<n>:<path>` |
-| Since the last release | The latest stable on the channel that ships (registry, store, or release host), as a tag: `git diff <tag>...HEAD` |
-| Last N days | `base=$(git rev-list -1 --before="N days ago" HEAD)`, then `git diff "$base"...HEAD` |
-| A known-good version | `git diff <good>...HEAD`. An unknown regression point is `code-bugfix` Bisect Mode |
-| The whole project | Stop. That is `architecture-review` |
-
-Read each untracked file; `git diff` never shows them. Freeze the base SHA, `git rev-parse HEAD`, and the file list. If `HEAD` or the worktree moves during the review, the verdict expires: re-read status and the full diff before signing off.
-
-For a large or split diff, check the union of files read against the frozen list before calling it covered. Generated or locale files may share one check only when it covers every member. Name any file left unread.
-
-## 3. Learn the project
-
-Before judging, fill [references/project-context.md](references/project-context.md) from the repo's public files: verification commands, generated and protected files, risk paths.
-
-- A check that runs only locally or only in CI says nothing about the other side.
-- A documented project exception wins over this skill, and the report names it. Otherwise satisfy the stricter rule.
-- Memory and earlier notes are leads, never a project rule.
-
-## 4. Size and risk
-
-| Depth | Size | Who reviews |
-| --- | --- | --- |
-| Quick | under 100 lines, 1 to 5 files | you |
-| Standard | 100 to 500 lines, or 6 to 10 files | you, plus specialists whose trigger matches |
-| Deep | over 500 lines, over 10 files, or auth, payments, or data mutation | you, all specialists, and the adversarial pass |
-
-State the depth (size from `git diff --shortstat`). "全部", "deep", "深入", or "仔细" means full coverage of the frozen list regardless of size. From the second round, which checks fixes (step 9), the depth is Standard at most, with no adversarial pass.
-
-Static content (version strings, dates, one-for-one copy or locale changes) stays Quick at any size: read every line back and grep for consistency. Escalate when logic, generation rules, or user-facing meaning changes.
-
-Risk follows paths, not size. A diff touching CI workflows, release or signing, an updater, auth, billing or license checks, an installer, privilege, or a deletion path needs a human maintainer's review, not an agent's or a bot's, named in the sign-off.
-
-## 5. Scope
-
-First, label the diff against the stated goal: **on target**, **drift**, or **incomplete**.
-
-- Every changed file and new public surface traces to the goal in one sentence. What cannot, a refactor inside a fix, an unmentioned dependency, or a cleanup that adds UI, default config, workflow permissions, or release behavior is drift until shown necessary.
-- A new setting, flag, environment variable, or command is drift without evidence of a real user split that one good default would not serve.
-- Report each new file, option, fallback, layer, or abstraction the change still holds without as removable, and each guard, catch, or retry for a case no caller reaches ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
-
-When findings cluster on one cause (a bug class patched again, problems from the architecture, a simple problem made complex), stop listing patches and state the route verdict first: keep, adjust, replace, or insufficient information. Name an alternative only when it removes the whole class at an acceptable migration cost. Skip this when the user settled the route or a feature doc or spec records it.
-
-## 6. Read the hunks
-
-Read each hunk's callers and consumers. Read the commit message before calling a change a regression: a deliberate maintainer change is not a finding. A new file name follows its directory's convention (locale, platform, or suffix).
-
-**Sibling sweep.** When the diff fixes one instance of a shape, grep for the others (`rg -n '<signature>' .`, excluding vendored and generated directories; keep the `.`, or `rg` reads stdin and hangs). Each unswept sibling is a hard stop when it carries the same risk, advisory otherwise.
-
-**Pattern checks.** Work each section of [references/review-patterns.md](references/review-patterns.md) whose trigger the diff contains.
-
-**Command and install surfaces.** For a CLI entrypoint, installer, config or env handling, or a mutating command, work the CLI section of [references/release-surfaces.md](references/release-surfaces.md); for a skill, plugin, package manifest, generated mirror, or published archive, its Packaged Install section. After a change to terminal output, run the command and read the real output.
+   Specialists follow [references/persona-catalog.md](references/persona-catalog.md). Never write "no issues" while a reviewer you started is pending.
+3. **Scope.** Label the diff against its stated goal: **on target**, **drift**, or **incomplete**. A changed file or new public surface that does not trace to the goal is drift. So is a new setting, flag, or command with no real user split behind it. List as `removable` each new file, option, fallback, layer, or abstraction the change still holds without, and each guard, catch, or retry for a case no caller reaches. When findings cluster on one cause, give a route verdict first (keep, adjust, replace) instead of a list of patches.
+4. **Hunks.** Read each hunk's callers and consumers, and the commit message: a deliberate change is not a regression. When the diff fixes one instance of a shape, sweep for the others (`rg -n '<signature>' .`; keep the path, or `rg` reads stdin). Work the sections of [references/review-patterns.md](references/review-patterns.md) and [references/release-surfaces.md](references/release-surfaces.md) whose trigger the diff contains.
 
 **Hard stops.** Any of these blocks merge:
 
-- **Destructive auto-execution.** A step marked safe or automatic that changes user-visible state (history, config, installed software) without confirmation.
-- **Source and distribution out of sync.** Generated or bundled outputs not rebuilt, a new file missing from the built archive, or version fields that disagree across manifests, changelog, tags, and lockfiles.
-- **Injection and secrets.** SQL, shell, or a path built from input at an entry point; a credential hardcoded, logged, committed, or copied into docs.
-- **Dependency surprise.** A new dependency or bump the goal does not need. Report a declared dependency with zero imports; do not remove it.
-- **Unguarded safety sink**, as [references/project-context.md](references/project-context.md) lists them.
-- **Hollow verifier.** A check that passes without running the real path: a skipped job that prints OK, an empty output passing a true-on-empty assertion, a render reported fixed but never opened.
+- **Destructive auto-execution:** a step marked safe or automatic that changes user-visible state without confirmation.
+- **Source and distribution out of sync:** generated or bundled outputs not rebuilt, a new file missing from the built archive, version fields that disagree.
+- **Injection and secrets:** SQL, shell, or a path built from input at an entry point; a credential hardcoded, logged, or committed.
+- **Dependency surprise:** a new dependency or bump the goal does not need.
+- **Unguarded safety sink,** as the project context lists them.
+- **Hollow verifier:** a check that passes without running the real path.
 
-## 7. Specialists (Standard and Deep)
+## Findings
 
-Follow [references/persona-catalog.md](references/persona-catalog.md). Wait for every reviewer you started, or name its scope as unreviewed. Never say "no issues" while a reviewer is pending.
-
-## 8. Verify
-
-Run the project's own check for the changed surface, on the real artifact ([principles/prove-it-works.md](principles/prove-it-works.md)); with none documented, `bash <skill-base-dir>/scripts/run-tests.sh` from the target root runs a candidate. Report the exit status and failing lines, not passing logs.
-
-- In a dirty or multi-agent checkout, verify in isolation:
-
-  ```bash
-  git worktree add --detach "$TMPDIR/review-wt" HEAD
-  # only when the change under review is uncommitted: apply its paths, copy its untracked files
-  git diff HEAD -- <paths in the change> | git -C "$TMPDIR/review-wt" apply
-  # build and test inside $TMPDIR/review-wt, then
-  git worktree remove --force "$TMPDIR/review-wt"
-  ```
-
-- Classify a failure as setup (missing tool, flaky service, bootstrap noise) or product. The repo is not broken until the test body actually ran.
-- For a PR, read CI as data: `gh pr checks <n>` or `gh run view <id> --json status,conclusion`, not logs piped through `tail`. Zero check runs means nothing was verified.
-- Judge every new or changed test, and every finding about a test, by [principles/test-behavior.md](principles/test-behavior.md). A bug fix needs a regression test that fails on the old code; ask whether it was run red. An updated snapshot proves nothing.
-- A performance or size claim, anywhere, follows [principles/explain-the-number.md](principles/explain-the-number.md).
-- For agent instructions and skills, check behavior (tool calls, the files they produce, forbidden side effects), not keywords. Run a new checker on one known-good and one known-bad case before trusting it.
-- With no runnable check, say "based on reading the code", never "I verified".
-
-## 9. Report
-
-### Quality gate
-
-Every finding needs all four, or it is dropped or made advisory:
+Every finding has all four, or it is dropped or made advisory:
 
 1. The exact `file:line`.
-2. The input or state that triggers the bad outcome, and the caller or entry point (`file:line`) that delivers it. A trigger that no caller reaches, or that needs a load or concurrency the project does not have, is not a finding ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
-3. Evidence that callers and consumers were read, labeled per [principles/show-the-evidence.md](principles/show-the-evidence.md). A `guess` is not a finding.
-4. A severity a senior reviewer would raise in a real PR.
-
-Refresh line numbers and state before citing them. Other reviewers' notes are leads, not evidence.
-
-CRITICAL and HIGH also show why existing guards (validation, types, an upstream catch, a framework default) do not prevent it, or are MEDIUM at most.
+2. The trigger, and the caller or entry point (`file:line`) that delivers it.
+3. Evidence that callers and consumers were read. A guess is not a finding.
+4. A severity a senior reviewer would raise in a real PR. CRITICAL and HIGH also say why existing guards (validation, types, an upstream catch) do not prevent it, or they are MEDIUM at most.
 
 | Severity | Meaning |
 | --- | --- |
@@ -137,8 +62,6 @@ CRITICAL and HIGH also show why existing guards (validation, types, an upstream 
 | HIGH | Wrong behavior on a realistic input |
 | MEDIUM | Wrong on an edge case a caller reaches, or makes the next change risky |
 | LOW | Advisory |
-
-A finding that passes:
 
 ```
 [HIGH] src/sync/upload.ts:88  retry after a timeout re-sends with a new idempotency key
@@ -149,36 +72,24 @@ Check: fake server that commits then times out once; expect exactly one row.
 
 Dropped: "Consider adding error handling to `upload()`." No line, no trigger, no consequence.
 
-Dropped: "`loadConfig(path)` crashes when `path` is null." Both callers pass a path that argument parsing already checked (`src/cli.ts:31`, `src/server.ts:12`). No caller reaches the trigger.
+Dropped: "`loadConfig(path)` crashes when `path` is null." Both callers pass a path that argument parsing already checked. No caller reaches the trigger.
 
 Dropped: "`scan()` keeps a stale entry when the storage directory is replaced before its callback returns." Reaching it needs the scan paused at a chosen line while another program swaps the directory. No user action gets there.
 
-Zero findings against a stated surface is a complete review; never pad with noise.
+Zero findings against a stated surface is a complete review. Never pad.
 
-### Shape
+## Report
 
-Open with the verdict and the base..head reviewed. Then findings by bug class, highest severity first, each class listing every site with `file:line`. Issues the diff did not introduce go in a separate `pre-existing` list, outside the verdict. With nothing found, write `no issues found` against the stated surface.
+Open with the verdict and the base..head reviewed. Then findings by bug class, highest severity first, each class listing every site. Issues the diff did not introduce go in a separate `pre-existing` list, outside the verdict.
 
-An invariant the diff adds that the docs do not hold yet is doc debt. Updating `AGENTS.md` is `project`.
+Write each round to `.scratch/diff-review/<slug>/round-<n>.md`, where `<slug>` is the branch name with `/` replaced by `-` ([references/scratch.md](references/scratch.md)). A first round removes older round files there.
 
-Write each round's report, findings and sign-off, to `.scratch/diff-review/<slug>/round-<n>.md`. A first round removes older `round-*.md` files there. Delete the directory once the branch merges.
+From the second round, the review checks the fixes, and three rounds is the most ([principles/cap-the-loop.md](principles/cap-the-loop.md)):
 
-From the second round, the review checks the fixes ([principles/cap-the-loop.md](principles/cap-the-loop.md)):
-
-- Review only the new diff. Read the earlier round files for what was already reported (a fresh agent, such as an `rpi` astra job, has no other record), and never re-report a finding.
-- For each fix, check that it closes its finding, with a test that fails without it, and that the main path still works.
-- Raise a new finding only when it is CRITICAL, or when the fixes broke something that worked before them. Every other case the fix code reaches goes to `risks`, one line each.
-- List what the fixes added, and report each addition that no finding's ruling asked for under `removable`, naming the finding it answers. Removing it leaves that finding as a known limit ([principles/defend-the-real-case.md](principles/defend-the-real-case.md)).
-
-  ```bash
-  git diff --name-status --diff-filter=A <base-sha>..HEAD
-  git diff <base-sha>..HEAD | rg '^\+\s*(export\s+|pub(\(\w+\))?\s+)?(struct|enum|trait|class|interface|type|mod|module)\b'
-  ```
-
-- A class that returns in a second round: suggest the structural fix at its source ([principles/encode-lessons.md](principles/encode-lessons.md)).
-- A third round that still finds new problems goes back to the step 5 route verdict, which names the premise the fixes keep failing on, written down and tested first ([principles/attack-the-premise.md](principles/attack-the-premise.md)).
-
-### Sign-off
+- Review only the new diff, at Standard depth at most. Read the earlier round files, and never re-report a finding.
+- For each fix: it closes its finding, and the main path still works.
+- A new finding only when it is CRITICAL, or when the fixes broke something that worked before them. Every other case the fix code reaches is one line under `risks`.
+- Whatever the fixes added that no finding's ruling asked for goes under `removable`, naming the finding it answers.
 
 ```
 status:        review only / blocked on <what>
