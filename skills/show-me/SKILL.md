@@ -7,7 +7,7 @@ description: "Show the current topic, or a topic another skill hands over, with 
 
 Run this skill when the user ran `/show-me`, when the request matches the description, or when another skill invokes it. When you start it without `/show-me` and no skill asked for it, say so in one line so the user can redirect.
 
-Help the reader see the point. Pick the smallest view that makes the key point clear, and keep prose to the one or two lines it supports. When a visual needs a paragraph of explanation, it is the wrong visual.
+Pick the smallest view that makes the point, and keep prose to the one or two lines it supports. A visual that needs a paragraph of explanation is the wrong visual.
 
 ## Input
 
@@ -19,12 +19,8 @@ Help the reader see the point. Pick the smallest view that makes the key point c
 
 ## Ground it first
 
-Every name in a visual is a claim, and follows [principles/show-the-evidence.md](principles/show-the-evidence.md). Before drawing:
-
-- Read the code the visual shows in this session. Every file, function, component, prop, and state carries its real name, and every path is a real path.
-- Draw a change from the diff (`git diff`, or the change the caller names), not from memory of the conversation.
-- Use the terms in `docs/GLOSSARY.md` when the repo has one.
-- Keep only the calls, files, props, states, and boundaries the reader needs for the current question, or to choose between the options on the table. Drop the rest, even when true. A dozen Mermaid nodes is the ceiling: past that, split it or use a tree.
+- Every file, function, component, prop, state, and path in a visual is its real name, read from the code in this session. A change is drawn from the diff, not from memory of the conversation.
+- Keep only what the reader needs for the question at hand, and drop the rest, even when true. A dozen Mermaid nodes is the ceiling.
 
 ## Forms
 
@@ -115,4 +111,4 @@ For a visual UI, a layout, a comparison of states, or a concept too dense for Me
 - Match the product. Read `docs/design/DESIGN.md` when the repo has one; otherwise take the colors, type, spacing, and components from the product's own styles.
 - Real labels and real data from the code, never lorem ipsum.
 - Works on desktop and on a phone.
-- Write it to `${TMPDIR:-/tmp}/show-me-<topic>.html`, outside the repo, unless the user asks to keep it somewhere. Open it and look at it before you show it, as [principles/prove-it-works.md](principles/prove-it-works.md) says: every label renders, nothing overlaps, and it fits a phone. Then open it for the user: the harness's HTML preview when it has one, otherwise `open <file>` on macOS or `xdg-open <file>` on Linux. Name the path.
+- Write it to `${TMPDIR:-/tmp}/show-me-<topic>.html`, outside the repo, unless the user asks to keep it somewhere. Look at the rendered page before you show it. Then open it for the user, with the harness's HTML preview when it has one, and name the path.

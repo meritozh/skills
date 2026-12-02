@@ -1,5 +1,5 @@
 interface:
   display_name: "RPI"
-  short_description: "Recursive project iterate: goal to PR in T3 Code, with astra"
+  short_description: "Route each skill's work to the model that suits it, in T3 Code"
 policy:
   allow_implicit_invocation: false

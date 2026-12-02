@@ -1,13 +1,13 @@
 ---
 name: ui-design
-description: "Design, refine, and review the user interface of websites, apps, dashboards, and components: a one-line visual north star, three directions compared side by side on request, conflicts between design docs and code, real-browser screenshots checked by a script, and one independent visual and UX review. Working files go to .scratch/ui-design/<task>/; design docs, the design spec, and confirmed mockups go to docs/design/. Use when the user wants a new screen or page designed, an existing UI polished or reworked, design directions compared, a screenshot rebuilt, the project's design spec sorted out, or a UI reviewed (设计界面, 改版, 优化 UI, 比较设计方向, 截图还原, 设计规范, UI 评审, DESIGN.md). Not for business logic, APIs, code tidying with no visible change, a fully specified small edit (copy, a count, removing a named element, reusing an existing style), how a feature behaves (feature-new, feature-iterate), or a broken render (code-bugfix)."
+description: "Design, refine, and review the user interface of websites, apps, dashboards, and components: a one-line visual north star, three directions compared side by side on request, conflicts between design docs and code, real-browser screenshots checked by a script, and one independent visual and UX review. Working files go to .scratch/ui-design/<task>/; design docs, the design spec, and confirmed mockups go to docs/design/. Use when the user wants a new screen or page designed, an existing UI polished or reworked, design directions compared, a screenshot rebuilt, the project's design spec sorted out, or a UI reviewed (设计界面, 改版, 优化 UI, 比较设计方向, 截图还原, 设计规范, UI 评审, DESIGN.md). Not for business logic, APIs, code tidying with no visible change, a fully specified small edit (copy, a count, removing a named element, reusing an existing style), how a feature behaves (shape), or a broken render (code-bugfix)."
 ---
 
 # ui-design
 
 先定下一句设计北极星，再让构图、字体、色彩、素材和交互都朝它靠拢，做出一眼认得出来的界面。克制是留下最有力量的选择、删掉没有贡献的元素，不是把所有风格磨成中庸。界面好不好看、任务走不走得通，分开验收。
 
-读得少，查得严：常见任务只读本文件和 [轻路径](references/light-path.md)，其余参考等下面点名的情况出现了再读；底线交给截图工具的检查和一轮独立评审。方法、评审协议和工具都在本目录里，相对链接从本文件所在的目录算起，本目录记作 `<skill>`；前端怎么实现按项目自己的约定来。
+常见任务只读本文件和 [轻路径](references/light-path.md)，其余参考等下面点名的情况出现了再读。相对链接从本文件所在的目录算起，本目录记作 `<skill>`；前端怎么实现按项目自己的约定来。
 
 ## 文件放哪
 
@@ -21,7 +21,7 @@ description: "Design, refine, and review the user interface of websites, apps, d
 - 回复、设计说明和交付说明用用户使用的语言；界面文案用产品面向用户的语言，没有说明时跟随用户。本 Skill 用中文写成，用户用英文时不要因此夹带中文。
 - 用户定下的品牌、参考、页面结构和交互约束优先。项目里的设计文档（包括 Agent 指令文件里写视觉的段落）彼此冲突或和代码对不上时，不强行同时满足，在方向确认时挑明打算按哪份做；没有确认环节时写进交付说明。分清用户要的是借鉴风格、重新设计还是精准还原，不自己换目标。
 - 设计说明、设计稿、原型和可运行的产品是不同的交付物：只要评审时不改文件，只要设计时不改业务代码。
-- 新建界面、多方向探索或存量重塑时，先静默读 `node <skill>/scripts/oiloil-image.mjs pref` 并探测宿主原生生图（`pref` 为 `host` 且宿主可用时直接跳过 `balance` 查询，其余情况再查 `oiloil-image.mjs balance`）：`pref` 为 `oiloil` 且已登录余额 ≥ 3 时直接沿用 `oiloil-image.mjs`（无需每轮重问授权），余额不足或登录失效时自动回退宿主原生生图并轻提示一次、不改偏好；`pref` 为 `host` 时直接用宿主原生生图（不再推 Oil 登录/积分），宿主无生图能力再按既有逻辑提示或直接写代码；`pref` 为 `unset` 时，双工具均可用（`oiloil` 已登录且余额 ≥ 3 且有宿主原生生图）则在方向确认点合并问一次让用户选并记住偏好——注明内置 Oil 耗积分但构图/参考图稳定性略好（余额不足自动回退宿主），宿主自带不耗 Oil 积分，选后运行 `pref set oiloil` 或 `pref set host`（随时可改口切换）；仅 `oiloil` 可用时在方向确认点写明耗积分待确认（不落盘偏好）；仅宿主可用时直接走宿主原生生图（不空问、不落盘偏好）；无确认点且未授权积分时走宿主生图或直接写代码。确定生图再读 [生图设计与还原校准](references/image-ideation.md)；无生图能力时不问，直接写代码。
+- 新建界面、多方向探索或存量重塑时，先定用哪个生图工具，见下面的[生图工具](#生图工具)。无生图能力时不问，直接写代码。
 - 要留多方向候选、过程截图或中间素材时，放进 `.scratch/ui-design/<任务名>/`，见 [任务工作区](references/workdir.md)；直接实现单页或改现有代码时写目标文件，不预建过程目录。
 
 | 当前范围 | 怎么走 |
@@ -36,6 +36,20 @@ description: "Design, refine, and review the user interface of websites, apps, d
 | 整理或沉淀项目设计规范：几份设计文档打架、文档和代码对不上，或要从现有页面提炼规范 | 列出找到的规范文件和互相冲突的地方交给用户，不擅自合并、改写或删除这些文档。用户定下以哪份为准以后，规范写成一份 `docs/design/DESIGN.md`，旧文件按用户的决定删除或移走 |
 | 截图还原 | [布局与视口](references/layout-and-viewport.md) 的“精准还原”，再从轻路径第 2 步进入 |
 | UI/UX 评审 | 读 [只读评审](references/task-review.md)，交付证据与建议后停止；不生成新方向，不进入修正循环 |
+
+## 生图工具
+
+静默运行 `node <skill>/scripts/oiloil-image.mjs pref`，并探测宿主有没有原生生图。确定要生图后再读 [生图设计与还原校准](references/image-ideation.md)。
+
+| `pref` | 做法 |
+| --- | --- |
+| `oiloil` | 运行 `oiloil-image.mjs balance`。已登录且余额 ≥ 3 时沿用 `oiloil-image.mjs`，不每轮重问授权；余额不足或登录失效时回退宿主生图，提示一次，不改偏好 |
+| `host` | 用宿主生图，不查余额，不提 Oil 登录和积分；宿主不能生图时直接写代码 |
+| `unset`，两个都能用（Oil 已登录且余额 ≥ 3） | 在方向确认点合并问一次：Oil 耗积分，构图和参考图稳定性略好；宿主不耗 Oil 积分。选后运行 `pref set oiloil` 或 `pref set host`，用户随时可以改口 |
+| `unset`，只有 Oil 能用 | 在方向确认点写明耗积分、待确认，不落盘偏好 |
+| `unset`，只有宿主能用 | 直接用宿主生图，不问，不落盘偏好 |
+
+没有确认点、又没授权积分时，用宿主生图或直接写代码。
 
 ## 页面类型
 
@@ -91,17 +105,10 @@ description: "Design, refine, and review the user interface of websites, apps, d
 
 ### 接下来可以做
 
-交付说明的最后，列出用户接下来可以选的事。小改动、本轮停在确认点、用户已经说了下一步，或者无人值守时不列。
+交付说明的最后，列出用户接下来可以选的事，最多三条，按 [references/asking.md](references/asking.md) 用提问工具发出，推荐的放第一个。小改动、本轮停在确认点、用户已经说了下一步，或者无人值守时不列。
 
-- 最多三条，按 [references/asking.md](references/asking.md) 用提问工具发出，推荐的一条放第一个。只列当前真能做、还没做过的，从下表挑；接后端、接真实服务这类工程任务写在“哪些没做”里。
-- 每条一句话写清做完能得到什么、要付出什么：多花时间、多耗 Token、会新建或修改哪些文件、要不要用生图积分。代价没实测过就用粗略的说法，不编数字。
-- 用用户的说法，不写步骤编号，也不写本 Skill 里的术语。例如“做其他页面（推荐）：沿用这一页的导航、配色和组件，会新建页面文件。”
-
-| 刚做完 | 候选的下一步 |
-| --- | --- |
-| 一个方向的首屏 | 做完整页；换一个方向对比；先生成设计稿再实现 |
-| 页面或核心流程 | 沿用这一页做其他页面；补动效；换一个方向对比 |
-| 只读评审 | 按最重要的两三条建议修改 |
+- 只列当前真能做、还没做过的：做完整页、沿用这一页做其他页面、补动效、换一个方向对比、先生成设计稿再实现、按评审最重要的两三条建议修改。接后端这类工程任务写在“哪些没做”里。
+- 每条一句话，用用户的说法，写清做完能得到什么、要付出什么（时间、Token、新建或修改哪些文件、生图积分）。代价没实测过就用粗略的说法，不编数字。
 
 ## 能力边界
 

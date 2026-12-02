@@ -20,7 +20,7 @@ Everything else stays out of files. A reply that is already short goes back as t
 
 ## Layout
 
-A run writes under `.scratch/<skill>/<slug>/`. `<slug>` is the slug of the doc the run serves (a goal, feature, or spec), else the branch name with `/` replaced by `-`, else a short task name. Two runs never share a directory. A run that resumes reuses its own.
+A run writes under `.scratch/<skill>/<slug>/`. `<slug>` is the slug of the feature the run serves, else the branch name with `/` replaced by `-`, else a short task name. Two runs never share a directory. A run that resumes reuses its own.
 
 A run's `state.md` holds what is done, what was ruled, and what comes next, one line each. Git and the docs win over it: when they disagree, fix `state.md` and go on.
 
@@ -30,4 +30,4 @@ A run's `state.md` holds what is done, what was ruled, and what comes next, one 
 - A decision, a term, or a fact someone needs later goes into its doc. `.scratch/` holds no decisions.
 - Temporary git worktrees go under `${TMPDIR:-/tmp}`, never in `.scratch/`, so test runners and file watchers in the repo do not pick up a second copy of the code. An agent working in such a worktree writes to the main checkout's `.scratch/`, by absolute path.
 - No secrets, tokens, or unredacted user data.
-- Delete `.scratch/<skill>/<slug>/` when the work it served is done (the spec archived, the branch merged, the doc decided), unless the user asks to keep it. Never delete another run's directory.
+- Delete `.scratch/<skill>/<slug>/` when the work it served is done (the PR open, the branch merged), unless the user asks to keep it. Never delete another run's directory.

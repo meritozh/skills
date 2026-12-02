@@ -1,6 +1,6 @@
 # Command and install surfaces
 
-Loaded from `diff-review` step 6. Library or source tests, manifest JSON, and a local import do not prove installed behavior.
+Loaded when the diff touches a command or an install surface. Library or source tests, manifest JSON, and a local import do not prove installed behavior.
 
 ## CLI Command Surface
 

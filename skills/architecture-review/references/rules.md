@@ -1,6 +1,6 @@
 # Domain rules
 
-Loaded from `architecture-review` step 5, after [architecture.md](architecture.md). Each section ends with shapes that look like a break but are correct there.
+Loaded when `architecture-review` reads a subsystem against its rules, after [architecture.md](architecture.md). Each section ends with shapes that look like a break but are correct there.
 
 ## Multi-feature product or plugin host
 

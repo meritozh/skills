@@ -1,6 +1,6 @@
 ---
 name: technical-writing
-description: "Write or rewrite a technical doc so a tired engineer understands it on the first read: one Diátaxis mode per doc, sentences to the reader in the Google developer style, one instruction per sentence (STE), no sentence open to two readings (Global English), then unslop. Knows the docs this collection writes (goal, feature doc, implement spec, glossary, notes, AGENTS.md, PR body, commit message), the mode of each, and that none of them is a meeting record or a roadmap. Keeps every anchor a skill reads. Use when the user asks to write, rewrite, or review a doc, README, RFC, PR description, or commit message for clarity (改写文档, 写清楚, 文档太乱), and from the skills that write docs (polaris, feature-new, feature-iterate, to-implement-spec, to-features, ui-design, pr, rpi) before a doc leaves them. Not for product UI copy, or for deciding what a doc says, which is the skill that owns it."
+description: "Write or rewrite a technical doc so a tired engineer understands it on the first read: one Diátaxis mode per doc, sentences to the reader in the Google developer style, one instruction per sentence (STE), no sentence open to two readings (Global English), then unslop. Knows the docs this collection writes (the product docs under docs/, AGENTS.md, PR body, commit message), the mode of each, and that none of them is a meeting record or a roadmap. Keeps every anchor a skill reads. Use when the user asks to write, rewrite, or review a doc, README, RFC, PR description, or commit message for clarity (改写文档, 写清楚, 文档太乱), and from the skills that write docs (shape, ui-design, pr) before a doc leaves them. Not for product UI copy, or for deciding what a doc says, which is the skill that owns it."
 ---
 
 # technical-writing
@@ -21,7 +21,7 @@ Every doc in this collection states what is true, or what will be true when the 
 
 - Write in the present tense. "The export streams rows", not "the export will now stream rows" or "we changed the export to stream rows".
 - Leave out the history of the work: who asked, what was discussed, the order things were decided in, "originally", "previously", "updated to", "after review", "new:". An overturned decision is replaced, not annotated.
-- Leave out the plan around the work: dates, horizons, quarters, milestones, owners, estimates, progress per item, and "next steps". The one `Status:` line and the order an implement spec's steps must land in are the exceptions, because skills read them.
+- Leave out the plan around the work: dates, horizons, quarters, milestones, owners, estimates, progress per item, and "next steps".
 - A list item is a fact a reader looks up, or a step a reader takes. An argument is prose: a decision, a route, and the reason behind them are sentences, not a stack of `Label: value` lines.
 - Order something only when the order is real: steps that depend on earlier steps, or parts that need parts before them. Then say why the order holds.
 
@@ -31,13 +31,10 @@ One doc, one mode. When a doc needs a second mode, split it, or keep the second 
 
 | Doc | Mode | Reader | It reads as |
 | --- | --- | --- | --- |
-| `docs/polaris/<slug>.md` | explanation | anyone deciding what to build next | why this goal, what reaching it looks like, and why this route over the others |
-| `docs/feature/<slug>.md` | reference, with `## Decisions` as its one explanation section | a builder, a reviewer, a support engineer | how the feature behaves, item by item, as a user meets it |
-| `docs/spec/<slug>.md` | how-to | the agent who builds it | commands and interfaces, never narration |
+| `docs/README.md` | explanation | a user or a newcomer | what the product is, for whom, and what it can do |
+| `docs/guide/<topic>.md` | how-to | a user of the product | how to do each task, as the user meets it |
 | `docs/design/DESIGN.md` | reference | anyone building or reviewing a screen | the tokens, components, and rules every screen follows |
 | `docs/design/<task>.md` | explanation | anyone changing that screen | the chosen direction, and why it fits this product |
-| `docs/GLOSSARY.md` | reference | everyone | one definition per term |
-| `docs/NOTES.md` | a list | the next digest | one plain sentence per idea |
 | `AGENTS.md` | reference | an agent new to the repo | commands, layout, and rules |
 | PR body | briefing | a reviewer who has one minute | what changed, the proof, and the risk |
 | commit message | briefing | someone reading `git log` | an imperative subject under 72 characters, and why in the body |
@@ -78,25 +75,22 @@ The modes:
 - Keep the small words that show structure, such as "that" and "the".
 - Say which parts "and" or "or" joins.
 - Use periods, not semicolons or dashes. No slashes, and no "(s)".
-- Call each thing by one name, everywhere: the glossary's name, when `docs/GLOSSARY.md` has one.
+- Call each thing by one name, everywhere: the name the product's own docs use.
 - Skip idioms, Latin abbreviations, and metaphors.
 
 **Rhythm.** Mix sentence lengths. Keep the long sentence that carries one thought. Be specific: not "schema changes can cause issues" but "a column rename fails the build".
 
-**Chinese.** The same rules hold. Write short sentences with a subject and a verb, name the thing instead of using 其, 该, or 此, and keep terms in the glossary's language. `unslop` 30–36 lists the Chinese tells.
+**Chinese.** The same rules hold. Write short sentences with a subject and a verb, name the thing instead of using 其, 该, or 此, and keep terms in the product docs' language. `unslop` 30–36 lists the Chinese tells.
 
 ## Procedure
 
-For a doc handed over by another skill, or a file the user names:
+For a doc another skill hands over, or a file the user names:
 
-1. **Name the doc's reader and mode** from the table. A doc outside the table: pick the mode from what its reader does with it.
-2. **Fix the anchors.** Skills read some lines by their exact form. Keep them as they are: the `Status:` line, the `Feature:` header, the headings the doc's template names, the `## Open questions` entries, the `After:` and `Check:` of steps, the numbers of parts, features, and steps, trailers, links, citations with their file and line, code, and glossary terms.
-3. **Rewrite** each section against [Not a record, not a roadmap](#not-a-record-not-a-roadmap), its mode, and [Sentences](#sentences).
-4. **Run `unslop`** on the result.
-5. **Check the meaning.** Compare old and new claim by claim: nothing added, nothing dropped, no number changed. A sentence with two readings that the doc does not settle is not yours to settle. Under the skill that owns the doc, it becomes an open question. Otherwise, ask the user which reading holds.
-6. **Report** one line per kind of change, such as `history removed: 3 lines`, `labels to prose: ## Route`, `unslop 19 ×4`.
-
-A skill that hands a doc over goes on with the rewritten doc. This skill asks nothing of the user except a reading the doc does not settle.
+1. Name the doc's reader and mode from the table. For a doc outside the table, pick the mode from what its reader does with it.
+2. Keep every anchor a skill reads as it is: the headings the doc's template names, the numbered steps and their `Check:` lines of a build plan, trailers, links, paths, and code.
+3. Rewrite, then run `unslop` on the result.
+4. Compare old and new claim by claim: nothing added, nothing dropped, no number changed. A sentence with two readings that the doc does not settle is not yours to settle: ask whoever owns the doc.
+5. Report one line per kind of change, such as `history removed: 3 lines`, `labels to prose: ## Route`, `unslop 19 ×4`.
 
 ## Source
 

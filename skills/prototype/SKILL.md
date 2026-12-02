@@ -1,44 +1,38 @@
 ---
 name: prototype
-description: "Build throwaway code that answers one design question: a single self-contained HTML file that pushes a state model or business logic through the cases that are hard to reason about on paper, or several structurally different UI variants on one route, switched by a ?variant= param and a floating bar. Records the verdict and keeps the prototype on a throwaway branch, out of the main line. Use when the user wants to check whether a state model or logic holds up, or to see what a UI could look like before committing to it (做个原型, 试一下这个状态机, 出几版界面看看). Not for production code, a decided feature (to-implement-spec, go-work), or a screen's visual design (ui-design)."
+description: "Build throwaway code that answers one design question: a single self-contained HTML file that pushes a state model or business logic through the cases that are hard to reason about on paper, or several structurally different UI variants on one route, switched by a ?variant= param and a floating bar. Records the verdict and keeps the prototype on a throwaway branch, out of the main line. Use when the user wants to check whether a state model or logic holds up, or to see what a UI could look like before committing to it (做个原型, 试一下这个状态机, 出几版界面看看). Not for production code, a shaped feature (shape, go-work), or a screen's visual design (ui-design)."
 ---
 
 # prototype
 
-Run this skill when the user ran `/prototype`, or when the request matches the description. When you start it without `/prototype`, say so in one line so the user can redirect. When the work belongs to another skill, name it (for example `/to-implement-spec`), say why, and stop.
+Run this skill when the user ran `/prototype`, or when the request matches the description. Say so in one line when you start it without `/prototype`.
 
-A prototype is **throwaway code that answers a question**: the run that settles a question instead of arguing it, as [principles/compare-real-options.md](principles/compare-real-options.md) says. The question decides the shape.
+A prototype is throwaway code that answers one question by running, instead of arguing it. Its verdict goes to the skill that owns the decision: `shape` for how a feature behaves or is built, `architect` for a module's shape. This skill does not edit `docs/`.
 
-Its verdict feeds the skill that owns the decision: `feature-new` or `feature-iterate` when it settles how a feature behaves, `architect` or `to-implement-spec` when it settles a module's shape. This skill does not edit `docs/feature/` or `docs/spec/`.
+## The question picks the form
 
-## 1. Name the question and pick a branch
+Write the question in one sentence, then:
 
-Write the question in one sentence. Then pick:
+- **"Does this logic or state model hold up?"** → [references/logic.md](references/logic.md): one HTML file the user double-clicks, which a non-developer can drive.
+- **"What should this look like?"** → [references/ui.md](references/ui.md): several structurally different variants on one route, switched by `?variant=` and a floating bar.
 
-- **"Does this logic or state model hold up?"** → [references/logic.md](references/logic.md). One shareable HTML file, with free-play buttons and guided walkthroughs in tabs, that pushes the model through the cases hard to reason about on paper, and that a non-developer can drive.
-- **"What should this look like?"** → [references/ui.md](references/ui.md). Several radically different UI variants on one route, switched by a URL search param and a floating bottom bar.
+Ask when the question could be either. With no user around, take the one that fits the surrounding code and state the assumption at the top of the prototype.
 
-Ask when the question is ambiguous: a wrong pick wastes the whole prototype. When the user is not around, take the branch that fits the surrounding code (a backend module is logic, a page or component is UI) and state the assumption at the top of the prototype.
+## Rules
 
-## 2. Rules for both branches
+- **Marked as throwaway.** It sits next to the module or page it is for, with `prototype` in its file or route name, in the project's own routing and file conventions.
+- **One command to run,** or one file to open.
+- **No persistence.** State lives in memory. When the question is about storage, use a scratch file or database named `PROTOTYPE-wipe-me`.
+- **No polish.** No tests, no error handling beyond what keeps it running, no abstractions.
+- **The state shows.** After every action, and on every variant switch, the full relevant state is on screen.
+- **The product's words.** Labels, states, and actions use the terms the product's docs use, not the code's internal names.
 
-1. **Throwaway from day one, and marked as such.** Put the prototype next to the module or page it is for, so the context is obvious, and put `prototype` in its file or route name, so a reader sees it is not production. Follow the routing and file conventions the project already has; do not invent a new top-level structure.
-2. **Trivial to run.** A UI prototype starts with one command from the project's task runner (`pnpm <name>`, `python <path>`, `bun <path>`). A logic prototype is one HTML file the user double-clicks.
-3. **No persistence by default.** State lives in memory. Persistence is what a prototype might check, not what it leans on. When the question is about storage, use a scratch database or local file whose name says `PROTOTYPE-wipe-me`.
-4. **Skip the polish.** No tests, no error handling beyond what keeps it running, no abstractions, no "what if we later need X". It answers one question, fast.
-5. **Surface the state.** After every action (logic) and on every variant switch (UI), show the full relevant state, so the user sees what changed.
-6. **Speak the domain.** Labels, states, and actions use the terms in `docs/GLOSSARY.md` when the repo has one, not the code's internal names.
+A dev server you start logs to `.scratch/prototype/<slug>/server.log` ([references/scratch.md](references/scratch.md)).
 
-## 3. Hand it over
+## When it has answered
 
-Open the file for the user, or give the URL and the command that starts it. A dev server you start writes its output to `.scratch/prototype/<slug>/server.log` ([references/scratch.md](references/scratch.md)); read its tail only when the page fails. The useful moments are "wait, that should not be possible" and "I want the header from B with the sidebar from C": those are the bugs in the idea, and the design they want. When they ask for another action, scenario, or variant, add it.
-
-## 4. Capture it when done
-
-When the prototype has answered its question:
-
-1. **The answer.** Write down the question and the verdict in two or three lines. The verdict rests on what the prototype was seen doing, a walkthrough run or a variant viewed, not on what its code should do, as [principles/prove-it-works.md](principles/prove-it-works.md) says.
-2. **The prototype**, as a primary source, on a throwaway branch out of the main line. Do not stash, reset, or discard anything; the user's other uncommitted work rides along untouched.
+1. **The verdict:** the question and the answer in two or three lines, from what the prototype was seen doing, not from what its code should do.
+2. **The branch.** Keep the prototype out of the main line, without stashing, resetting, or discarding anything of the user's:
 
    ```bash
    git switch -c prototype/<slug>
@@ -47,9 +41,8 @@ When the prototype has answered its question:
    git switch -
    ```
 
-   When a file mixes the user's own changes with prototype code, ask before staging it. Do not push unless asked. Stop the dev server you started and delete `.scratch/prototype/<slug>/`.
-3. **The decision**, which goes to the skill that owns it: name `feature-new` or `feature-iterate` for a behavior, `architect` or `to-implement-spec` for a shape, with the verdict and the branch name. When the user asks to fold it into the real code now, rewrite it properly there; prototype code was written without tests or error handling. The pure logic module from a logic prototype is the exception: it was written to be lifted.
-4. **The issue.** When the work has an issue, offer to leave a comment that points to the branch and states the verdict. Post it only when the user agrees.
+   Ask before staging a file that mixes the user's changes with prototype code. Do not push unless asked. Stop the dev server you started and delete `.scratch/prototype/<slug>/`.
+3. **The hand-off:** name `shape` or `architect`, with the verdict and the branch. Prototype code is rewritten, not merged; the pure logic module of a logic prototype is the exception.
 
 ## Report
 
