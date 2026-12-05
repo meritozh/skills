@@ -1,6 +1,6 @@
 # Agent notes
 
-`skills/` is the collection: every directory in it with a `SKILL.md` is a published skill, written and maintained in this repo. Nothing is copied in from other repos.
+`skills/` is the collection: every directory in it with a `SKILL.md` is a published skill, written and maintained in this repo. Nothing is copied in from other repos. Narrow exception: official `meoz` and `meoz-market` may be synced in as-is, and their contents are not edited.
 
 - A skill's `name` frontmatter matches its directory name. `status` flags a mismatch and `install` refuses.
 - Repo-local meta skills live in `.agents/skills/` (the Agent Skills project directory). They are not part of the published collection.

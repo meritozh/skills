@@ -1,0 +1,4 @@
+interface:
+  display_name: "猫爪数据 MeoZ"
+  short_description: "查询和分析猫爪金融数据并自动同步与更新最新接口文档"
+  default_prompt: "使用 $meoz 查询并分析我需要的猫爪数据。"
