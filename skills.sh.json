@@ -23,6 +23,14 @@
         "architecture-review",
         "ui-design"
       ]
+    },
+    {
+      "title": "MeoZ 数据",
+      "description": "官方猫爪与猫头鹰数据包，按原样同步，不改内容。",
+      "skills": [
+        "meoz",
+        "meoz-market"
+      ]
     }
   ]
 }

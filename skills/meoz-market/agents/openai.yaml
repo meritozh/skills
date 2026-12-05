@@ -1,0 +1,4 @@
+interface:
+  display_name: "猫头鹰数据"
+  short_description: "查询和分析猫头鹰金融数据并自动同步与更新最新接口文档"
+  default_prompt: "使用 $meoz-market 查询并分析我需要的猫头鹰数据。"

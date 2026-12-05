@@ -22,6 +22,14 @@
         "./skills/architecture-review",
         "./skills/ui-design"
       ]
+    },
+    {
+      "name": "meoz",
+      "source": "./",
+      "skills": [
+        "./skills/meoz",
+        "./skills/meoz-market"
+      ]
     }
   ]
 }
