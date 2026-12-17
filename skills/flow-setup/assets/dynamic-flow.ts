@@ -251,8 +251,9 @@ function buildBrief(opts: {
   });
 
   const boundaryLines = [
-    "- You are a single atomic node inside a T3 `dynamic-flow` run. Complete only this node's scoped task directly.",
-    "- Do not invoke `/flow`, start another workflow, or spawn parallel editing subagents that could contend on the workspace.",
+    "- You are a single atomic node inside a T3 `dynamic-flow` run. Stay focused on this node's scoped task.",
+    "- Synchronous, non-conflicting subagents that finish within your turn (e.g., read-only research helpers, or disjoint edits inside your own isolated worktree) are fine.",
+    "- Do not invoke `/flow`, start another workflow, launch cross-turn async `delegate_task` waits, or spawn editing subagents that could contend on a shared workspace.",
   ];
   if (node.ultracode) {
     boundaryLines.push("- Ultracode was explicitly enabled for this node; stay within your assigned workspace and scope.");
