@@ -20,7 +20,8 @@
         "./skills/verify",
         "./skills/review",
         "./skills/debug",
-        "./skills/write"
+        "./skills/write",
+        "./skills/agents-md"
       ]
     },
     {

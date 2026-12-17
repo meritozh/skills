@@ -26,6 +26,7 @@ Three orthogonal layers:
 | Actions | [review](skills/review/SKILL.md) | Fresh-eyes read-only critique for defects, regressions, and spec drift |
 | Actions | [debug](skills/debug/SKILL.md) | Reproduce first, isolate root cause with evidence, fix minimally, pin test |
 | Actions | [write](skills/write/SKILL.md) | Clear technical prose or minimal code-grounded visuals for humans |
+| Actions | [agents-md](skills/agents-md/SKILL.md) | Initialize/iterate `AGENTS.md` and keep `CLAUDE.md -> AGENTS.md` symlinked |
 | Lenses | [first-principles](skills/first-principles/SKILL.md) | Strip legacy assumptions and derive from irreducible constraints |
 | Lenses | [options](skills/options/SKILL.md) | Compare 2–3 structurally distinct approaches with trade-offs and winning conditions |
 | Lenses | [adversarial](skills/adversarial/SKILL.md) | Actively try to break a proposal, diff, or conclusion before accepting it |

@@ -21,7 +21,8 @@
         "verify",
         "review",
         "debug",
-        "write"
+        "write",
+        "agents-md"
       ]
     },
     {
