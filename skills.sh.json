@@ -6,7 +6,8 @@
       "title": "Orchestration",
       "description": "Dynamic workflow scheduling on T3 Code.",
       "skills": [
-        "flow"
+        "flow",
+        "flow-setup"
       ]
     },
     {

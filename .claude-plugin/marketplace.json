@@ -5,7 +5,8 @@
       "name": "orchestration",
       "source": "./",
       "skills": [
-        "./skills/flow"
+        "./skills/flow",
+        "./skills/flow-setup"
       ]
     },
     {

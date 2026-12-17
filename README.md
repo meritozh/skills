@@ -8,7 +8,7 @@ Every skill under `skills/` is a short, self-contained instruction block that wo
 
 Three orthogonal layers:
 
-1. **Orchestration (`flow`)** — Dynamically composes atomic skills into a runnable execution graph, previews the dispatch plan, and runs it either inline/delegated (small tasks) or via the bundled T3 Durable Workflow ([`skills/flow/assets/dynamic-flow.ts`](skills/flow/assets/dynamic-flow.ts)). For complex or non-standard tasks, `flow` fans out a 3-model research council (`claude-opus-5-5`, `gpt-6.3-astra`, `gemini-4-carbon`) and synthesizes their proposals with `claude-opus-5-5`.
+1. **Orchestration (`flow`, `flow-setup`)** — `flow` dynamically composes atomic skills into a runnable execution graph, previews the dispatch plan, and runs it either inline/delegated (small tasks) or via the T3 Durable Workflow (`dynamic-flow`); `flow-setup` installs/updates the bundled runner ([`skills/flow-setup/assets/dynamic-flow.ts`](skills/flow-setup/assets/dynamic-flow.ts)) into `~/.t3/workflows/`. For complex or non-standard tasks, `flow` fans out a 3-model research council (`claude-opus-5-5`, `gpt-6.3-astra`, `gemini-4-carbon`) and synthesizes their proposals with `claude-opus-5-5`.
 2. **Actions (`explore`, `plan`, `design`, `implement`, `verify`, `review`, `debug`, `write`)** — Single-responsibility verbs with clear I/O boundaries and lightweight default model routing.
 3. **Lenses (`first-principles`, `options`, `adversarial`, `evidence`, `minimal`, `unslop`)** — Ultra-short thinking and quality modifiers that stack cleanly onto any action (e.g., `plan + first-principles + options`, `review + adversarial`, `implement + minimal`).
 
@@ -17,6 +17,7 @@ Three orthogonal layers:
 | Group | Skill | Role |
 | --- | --- | --- |
 | Orchestration | [flow](skills/flow/SKILL.md) | Compose atomic skills, preview dispatch, run via T3 Durable Workflows (`dynamic-flow`) |
+| Orchestration | [flow-setup](skills/flow-setup/SKILL.md) | Install or update `dynamic-flow.ts` into `~/.t3/workflows/` and verify T3 readiness |
 | Actions | [explore](skills/explore/SKILL.md) | Read-only codebase & problem discovery with direct evidence |
 | Actions | [plan](skills/plan/SKILL.md) | Converge on outcome, boundaries, ordered verifiable steps, and parallel units |
 | Actions | [design](skills/design/SKILL.md) | UI/UX hierarchy, interaction states, visual direction, and concrete prototypes |
@@ -40,18 +41,18 @@ Install all skills globally via `npx skills`:
 npx skills add . -g -y
 ```
 
-To enable the bundled T3 Durable Workflow runner:
+To enable the bundled T3 Durable Workflow runner, invoke `/flow-setup` in an agent session, or copy manually:
 
 ```bash
 mkdir -p ~/.t3/workflows
-cp skills/flow/assets/dynamic-flow.ts ~/.t3/workflows/dynamic-flow.ts
+cp skills/flow-setup/assets/dynamic-flow.ts ~/.t3/workflows/dynamic-flow.ts
 ```
 
 ## Layout
 
 ```text
-skills/<name>/SKILL.md             # atomic published skills
-skills/flow/assets/dynamic-flow.ts # T3 Durable Workflow dynamic runner
-.claude-plugin/marketplace.json    # Claude plugin groups
-skills.sh.json                     # skills.sh groups
+skills/<name>/SKILL.md                   # atomic published skills
+skills/flow-setup/assets/dynamic-flow.ts # T3 Durable Workflow dynamic runner
+.claude-plugin/marketplace.json          # Claude plugin groups
+skills.sh.json                           # skills.sh groups
 ```

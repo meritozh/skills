@@ -10,7 +10,7 @@ Compose atomic skills into a dynamic execution graph and dispatch it on T3 Code.
 ## 1. Choose the dispatch tier
 
 - **Small / 1–2 steps** (single fix, quick review, localized change): stay in the current thread—compose the needed atomic skills inline or run one `delegate_task`. Do not spin up a durable workflow unnecessarily.
-- **Multi-stage / parallel / multi-model / human-gated** (default for non-trivial work): dispatch via the bundled T3 Durable Workflow [assets/dynamic-flow.ts](assets/dynamic-flow.ts) (`t3 workflow start dynamic-flow`).
+- **Multi-stage / parallel / multi-model / human-gated** (default for non-trivial work): dispatch via the `dynamic-flow` T3 Durable Workflow (`t3 workflow start dynamic-flow`). Install or update it via `/flow-setup`.
 - **Triggers or long-lived watchers** (`every`, `daily`, `webhook`, `issues.opened`, `pullRequests.opened`, `pullRequests.wait`, `within` pools): author a dedicated `~/.t3/workflows/<name>.ts` file following T3 Workflows rules, show a brief summary, and start it after confirmation.
 
 ## 2. Atomic building blocks
@@ -70,9 +70,9 @@ Stage 4 · serial
 Launch as planned, or adjust any stage/model?
 ```
 
-## 5. Install & run `dynamic-flow`
+## 5. Run `dynamic-flow`
 
-1. Ensure [assets/dynamic-flow.ts](assets/dynamic-flow.ts) is installed at `~/.t3/workflows/dynamic-flow.ts` (copy it if missing or outdated; T3 hot-reloads `~/.t3/workflows/` automatically). If `t3 workflow` reports workflows are disabled, ask the user to enable **Settings → Labs → Workflows**.
+1. If `~/.t3/workflows/dynamic-flow.ts` (or `$T3CODE_WORKFLOWS/dynamic-flow.ts`) is missing or outdated, run `/flow-setup` first.
 2. Start the run with a unique `--key`:
 
 ```sh
@@ -81,7 +81,7 @@ t3 workflow start dynamic-flow --key "<slug>-<timestamp>" --input '<json>'
 
 ### Compact payload shape
 
-See [assets/dynamic-flow.ts](assets/dynamic-flow.ts) for full schemas. Top-level fields:
+Top-level fields accepted by `dynamic-flow`:
 - `title`: run display title
 - `project`: absolute path to the target repo
 - `goal`: concise task description shared across nodes
