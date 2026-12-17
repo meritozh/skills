@@ -36,6 +36,7 @@ const NodeSpec = Schema.Struct({
   inputsFrom: Schema.optional(Schema.Array(Schema.String)),
   preset: Schema.optional(PresetName),
   model: Schema.optional(ModelSpec),
+  ultracode: Schema.optional(Schema.Boolean),
   workspace: Schema.optional(Schema.Literals(["root", "worktree"])),
   baseRef: Schema.optional(Schema.String),
   startFromOrigin: Schema.optional(Schema.Boolean),
@@ -81,6 +82,7 @@ const FlowPayload = Schema.Struct({
   goal: Schema.String,
   tags: Schema.optional(Schema.Array(Schema.String)),
   skillsDir: Schema.optional(Schema.String),
+  defaultUltracode: Schema.optional(Schema.Boolean),
   stages: Schema.Array(StageSpec),
 });
 
@@ -99,7 +101,7 @@ const ExpandOutput = Schema.Struct({
 type ResolvedModel = {
   instanceId: string;
   model: string;
-  options?: Array<{ id: string; value: string }>;
+  options?: Array<{ id: string; value: string | boolean }>;
 };
 
 const MODEL_PRESETS: Record<string, ResolvedModel> = {
@@ -174,18 +176,38 @@ function resolveModel(
     action: string;
     preset?: string;
     model?: ResolvedModel;
+    ultracode?: boolean;
   },
   lastImplementerInstanceId?: string,
+  defaultUltracode?: boolean,
 ): ResolvedModel {
-  if (node.model) return node.model;
-  if (node.preset && MODEL_PRESETS[node.preset]) return MODEL_PRESETS[node.preset];
-
-  const base = ROLE_DEFAULTS[node.action] ?? MODEL_PRESETS.sonnet;
-  // Keep review cross-provider from the implementer for genuine fresh eyes.
-  if (node.action === "review" && lastImplementerInstanceId === base.instanceId) {
-    return base.instanceId === "claudeAgent" ? MODEL_PRESETS.astra : MODEL_PRESETS.opus;
+  let base: ResolvedModel;
+  if (node.model) {
+    base = node.model;
+  } else if (node.preset && MODEL_PRESETS[node.preset]) {
+    base = MODEL_PRESETS[node.preset];
+  } else {
+    const roleDefault = ROLE_DEFAULTS[node.action] ?? MODEL_PRESETS.sonnet;
+    // Keep review cross-provider from the implementer for genuine fresh eyes.
+    if (node.action === "review" && lastImplementerInstanceId === roleDefault.instanceId) {
+      base = roleDefault.instanceId === "claudeAgent" ? MODEL_PRESETS.astra : MODEL_PRESETS.opus;
+    } else {
+      base = roleDefault;
+    }
   }
-  return base;
+
+  const options: Array<{ id: string; value: string | boolean }> = (base.options ?? []).map((o) => ({
+    id: o.id,
+    value: o.value,
+  }));
+  if (base.instanceId === "claudeAgent") {
+    const filtered = options.filter((o) => o.id !== "ultracode");
+    filtered.push({ id: "ultracode", value: node.ultracode ?? defaultUltracode ?? false });
+    return { instanceId: base.instanceId, model: base.model, options: filtered };
+  }
+  return options.length > 0
+    ? { instanceId: base.instanceId, model: base.model, options }
+    : { instanceId: base.instanceId, model: base.model };
 }
 
 type StoredResult = {
@@ -215,6 +237,7 @@ function buildBrief(opts: {
     lenses?: ReadonlyArray<string>;
     task: string;
     inputsFrom?: ReadonlyArray<string>;
+    ultracode?: boolean;
   };
   skillsMap: Record<string, string>;
   results: Record<string, StoredResult>;
@@ -227,9 +250,18 @@ function buildBrief(opts: {
     return body ? `### Skill: ${name}\n${body}` : `### Skill: ${name}\nFollow the \`/${name}\` skill.`;
   });
 
+  const boundaryLines = [
+    "- You are a single atomic node inside a T3 `dynamic-flow` run. Complete only this node's scoped task directly.",
+    "- Do not invoke `/flow`, start another workflow, or spawn parallel editing subagents that could contend on the workspace.",
+  ];
+  if (node.ultracode) {
+    boundaryLines.push("- Ultracode was explicitly enabled for this node; stay within your assigned workspace and scope.");
+  }
+
   const sections = [
     `# Goal\n${goal}`,
     `# Node (${node.id} · ${skillNames.join(" + ")})\n${node.task}`,
+    `# Execution Boundary\n${boundaryLines.join("\n")}`,
     `# Atomic Skills\n${skillBlocks.join("\n\n")}`,
   ];
 
@@ -307,6 +339,7 @@ export default workflow(
         inputsFrom?: ReadonlyArray<string>;
         preset?: string;
         model?: ResolvedModel;
+        ultracode?: boolean;
         workspace?: "root" | "worktree";
         baseRef?: string;
         startFromOrigin?: boolean;
@@ -317,11 +350,11 @@ export default workflow(
       extraInputs?: Record<string, StoredResult>,
     ) =>
       Effect.gen(function* () {
-        const model = resolveModel(node, lastImplementerInstanceId);
+        const model = resolveModel(node, lastImplementerInstanceId, payload.defaultUltracode);
         const mergedResults = extraInputs ? { ...results, ...extraInputs } : results;
         const brief = buildBrief({
           goal: payload.goal,
-          node,
+          node: { ...node, ultracode: node.ultracode ?? payload.defaultUltracode },
           skillsMap,
           results: mergedResults,
         });
@@ -356,6 +389,7 @@ export default workflow(
           inputsFrom?: ReadonlyArray<string>;
           preset?: string;
           model?: ResolvedModel;
+          ultracode?: boolean;
           workspace?: "root" | "worktree";
           baseRef?: string;
           startFromOrigin?: boolean;
@@ -443,18 +477,18 @@ export default workflow(
           return yield* stop(`Stage ${stage.id} (expand) is missing planner`);
         }
         const planner = stage.planner;
-        const model = resolveModel(planner, lastImplementerInstanceId);
+        const model = resolveModel(planner, lastImplementerInstanceId, payload.defaultUltracode);
         const brief = buildBrief({
           goal: payload.goal,
-          node: planner,
+          node: { ...planner, ultracode: planner.ultracode ?? payload.defaultUltracode },
           skillsMap,
           results,
           extraInstruction: [
             "Return structured JSON matching ExpandOutput:",
             '- status: "done" | "blocked"',
             "- summary: synthesis of decisions, trade-offs, and chosen direction",
-            '- nextStages: ordered array of stages to execute next. Each stage has { id, mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, workspace?: "root" | "worktree", timeout? }] }.',
-            'Use workspace: "worktree" for parallel code-editing nodes. Keep node ids unique.',
+            '- nextStages: ordered array of stages to execute next. Each stage has { id, mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, ultracode?, workspace?: "root" | "worktree", timeout? }] }.',
+            'Use workspace: "worktree" for parallel code-editing nodes. Leave ultracode omitted/false unless specifically requested. Keep node ids unique.',
           ].join("\n"),
         });
 
@@ -480,7 +514,7 @@ export default workflow(
           return yield* stop(`Blocked at expand ${stage.id}: ${planned.value.summary}`);
         }
 
-        const nextStages = planned.value.nextStages;
+        let nextStages = planned.value.nextStages;
         if (stage.confirm !== false && nextStages.length > 0) {
           const preview = nextStages.map((es) => ({
             id: es.id,
@@ -490,18 +524,28 @@ export default workflow(
               action: n.action,
               lenses: n.lenses ?? [],
               preset: n.preset ?? "default",
+              ultracode: n.ultracode ?? payload.defaultUltracode ?? false,
               workspace: n.workspace ?? "root",
             })),
           }));
           const answer = yield* ask(`${prefix}/expand-ask-${stage.id}`, {
             kind: "expand",
             title: stage.askTitle ?? `Approve ${nextStages.length} planned stage(s) for ${stage.id}?`,
-            choices: ["approve", "stop"],
+            choices: ["approve", "approve-ultracode", "stop"],
             data: { summary: planned.value.summary, nextStages: preview },
             timeout: stage.timeout ?? "2 days",
           });
-          if (Option.isNone(answer) || answer.value.choice !== "approve") {
+          if (
+            Option.isNone(answer) ||
+            (answer.value.choice !== "approve" && answer.value.choice !== "approve-ultracode")
+          ) {
             return yield* stop(`Expanded plan rejected at ${stage.id}`);
+          }
+          if (answer.value.choice === "approve-ultracode") {
+            nextStages = nextStages.map((es) => ({
+              ...es,
+              nodes: es.nodes.map((n) => ({ ...n, ultracode: true })),
+            }));
           }
           if (answer.value.reason) {
             results[planner.id] = {

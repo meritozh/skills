@@ -9,8 +9,8 @@ Compose atomic skills into a dynamic execution graph and dispatch it on T3 Code.
 
 ## 1. Choose the dispatch tier
 
-- **Small / 1–2 steps** (single fix, quick review, localized change): stay in the current thread—compose the needed atomic skills inline or run one `delegate_task`. Do not spin up a durable workflow unnecessarily.
-- **Multi-stage / parallel / multi-model / human-gated** (default for non-trivial work): dispatch via the `dynamic-flow` T3 Durable Workflow (`t3 workflow start dynamic-flow`). Install or update it via `/flow-setup`.
+- **Small / single-model work** (1–2 steps, localized change, or a task you want to run single-session with Claude's own `ultracode` + atomic skills inline): stay in the current thread—compose atomic skills inline or run one `delegate_task`. Do not spin up a durable workflow unnecessarily.
+- **Multi-stage / parallel / multi-model / human-gated** (default for non-trivial work needing cross-provider review, 3-model council, parallel worktrees, or durable checkpoints/approvals): dispatch via the `dynamic-flow` T3 Durable Workflow (`t3 workflow start dynamic-flow`). Install or update it via `/flow-setup`.
 - **Triggers or long-lived watchers** (`every`, `daily`, `webhook`, `issues.opened`, `pullRequests.opened`, `pullRequests.wait`, `within` pools): author a dedicated `~/.t3/workflows/<name>.ts` file following T3 Workflows rules, show a brief summary, and start it after confirmation.
 
 ## 2. Atomic building blocks
@@ -22,7 +22,7 @@ Combine **1 Action + 0..N Lenses** per node:
 
 ## 3. Lightweight Role → Model defaults
 
-Override any node when the user asks; otherwise route by action:
+Override any node when the user asks; otherwise route by action. Inside `dynamic-flow`, Claude nodes default to `ultracode: false` (to avoid nested double-orchestration) and can be opted into `ultracode: true` per node or run-wide during flow graph review:
 
 | Action | Preset | Provider / Model | Effort | Notes |
 | --- | --- | --- | --- | --- |
@@ -48,10 +48,10 @@ When a task is complex, architectural, ambiguous, or has no standard paradigm:
 
 ## 4. Preview the dispatch graph before launching
 
-Before calling `t3 workflow start`, always show a compact dispatch preview so the user can approve or tweak nodes/models in one reply:
+Before calling `t3 workflow start`, always show a compact dispatch preview so the user can approve, tweak nodes/models, or opt specific/all Claude nodes into `ultracode` in one reply:
 
 ```text
-Dispatch: T3 Durable Workflow (dynamic-flow)
+Dispatch: T3 Durable Workflow (dynamic-flow) · Claude ultracode: off (opt-in per node or all)
 
 Stage 1 · parallel [shared]
   ├─ explore-opus   [opus 5.5]   research & propose (+first-principles, +options, +evidence)
@@ -59,7 +59,7 @@ Stage 1 · parallel [shared]
   └─ explore-carbon [carbon]     research & propose (+first-principles, +options, +evidence)
 Stage 2 · expand [shared]
   └─ synthesize     [opus 5.5]   /plan synthesize proposals & emit implementation stages (+first-principles)
-⏸ Ask · approve direction & expanded stages
+⏸ Ask · approve direction & expanded stages (supports approve / approve-ultracode / stop)
 Stage 3 · loop ≤ 2
   ├─ verify         [sonnet 5.5] run tests & checks (+evidence)
   ├─ review         [opus 5.5]   cross-provider diff critique (+adversarial)
@@ -67,7 +67,7 @@ Stage 3 · loop ≤ 2
 Stage 4 · serial
   └─ write          [sonnet 5.5] PR / change summary (+unslop)
 
-Launch as planned, or adjust any stage/model?
+Launch as planned, or adjust any stage/model (or enable ultracode on specific/all Claude nodes)?
 ```
 
 ## 5. Run `dynamic-flow`
@@ -87,8 +87,9 @@ Top-level fields accepted by `dynamic-flow`:
 - `goal`: concise task description shared across nodes
 - `tags?`: string tags for `t3 workflow list --tag`
 - `skillsDir?`: override skill folder (defaults to `~/.agents/skills`, fallback `~/.claude/skills`)
+- `defaultUltracode?`: boolean (default `false`); enables Claude `ultracode` across all Claude nodes unless overridden per node
 - `stages`: ordered array of stage objects, each with `id` and `kind`:
-  - `kind: "agents"`: `{ mode?: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, model?, workspace?, baseRef?, startFromOrigin?, timeout? }] }`
+  - `kind: "agents"`: `{ mode?: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, model?, ultracode?, workspace?, baseRef?, startFromOrigin?, timeout? }] }`
   - `kind: "ask"`: `{ title, choices?, inputsFrom?, timeout? }`
   - `kind: "expand"`: `{ planner: NodeSpec, confirm?: boolean, askTitle?, timeout? }` — planner returns `{ status, summary, nextStages }` which execute dynamically after optional approval
   - `kind: "loop"`: `{ maxRounds?: number, checks: NodeSpec[], fix: NodeSpec }` — repeats `checks` → `fix` while any check returns `needs_changes`
