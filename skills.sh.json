@@ -3,33 +3,36 @@
   "notGrouped": "bottom",
   "groupings": [
     {
-      "title": "Engineering",
-      "description": "The development lifecycle: rules, goals, features, specs, building, review, and fixes.",
+      "title": "Orchestration",
+      "description": "Dynamic workflow scheduling on T3 Code.",
       "skills": [
-        "project",
-        "shape",
-        "prototype",
-        "architect",
-        "arena",
-        "batman",
-        "go-work",
-        "diff-review",
-        "pr",
-        "rpi",
-        "technical-writing",
-        "unslop",
-        "show-me",
-        "code-bugfix",
-        "architecture-review",
-        "ui-design"
+        "flow"
       ]
     },
     {
-      "title": "MeoZ 数据",
-      "description": "官方猫爪与猫头鹰数据包，按原样同步，不改内容。",
+      "title": "Actions",
+      "description": "Atomic execution verbs that compose into any workflow.",
       "skills": [
-        "meoz",
-        "meoz-market"
+        "explore",
+        "plan",
+        "design",
+        "implement",
+        "verify",
+        "review",
+        "debug",
+        "write"
+      ]
+    },
+    {
+      "title": "Lenses",
+      "description": "Composable thinking constraints and quality modifiers.",
+      "skills": [
+        "first-principles",
+        "options",
+        "adversarial",
+        "evidence",
+        "minimal",
+        "unslop"
       ]
     }
   ]

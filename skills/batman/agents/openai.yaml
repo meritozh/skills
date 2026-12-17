@@ -1,5 +1,0 @@
-interface:
-  display_name: "Batman"
-  short_description: "Battle a build plan's approach, abstractions, and code"
-policy:
-  allow_implicit_invocation: false

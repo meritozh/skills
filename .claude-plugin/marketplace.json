@@ -2,33 +2,36 @@
   "name": "skills",
   "plugins": [
     {
-      "name": "engineering",
+      "name": "orchestration",
       "source": "./",
       "skills": [
-        "./skills/project",
-        "./skills/shape",
-        "./skills/prototype",
-        "./skills/architect",
-        "./skills/arena",
-        "./skills/batman",
-        "./skills/go-work",
-        "./skills/diff-review",
-        "./skills/pr",
-        "./skills/rpi",
-        "./skills/technical-writing",
-        "./skills/unslop",
-        "./skills/show-me",
-        "./skills/code-bugfix",
-        "./skills/architecture-review",
-        "./skills/ui-design"
+        "./skills/flow"
       ]
     },
     {
-      "name": "meoz",
+      "name": "actions",
       "source": "./",
       "skills": [
-        "./skills/meoz",
-        "./skills/meoz-market"
+        "./skills/explore",
+        "./skills/plan",
+        "./skills/design",
+        "./skills/implement",
+        "./skills/verify",
+        "./skills/review",
+        "./skills/debug",
+        "./skills/write"
+      ]
+    },
+    {
+      "name": "lenses",
+      "source": "./",
+      "skills": [
+        "./skills/first-principles",
+        "./skills/options",
+        "./skills/adversarial",
+        "./skills/evidence",
+        "./skills/minimal",
+        "./skills/unslop"
       ]
     }
   ]

@@ -1,5 +1,0 @@
-interface:
-  display_name: "Go Work"
-  short_description: "Build a shape plan step by step"
-policy:
-  allow_implicit_invocation: true
