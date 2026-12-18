@@ -33,6 +33,8 @@ Three orthogonal layers:
 | Lenses | [evidence](skills/evidence/SKILL.md) | Anchor every factual claim in inspected code or observed command output |
 | Lenses | [minimal](skills/minimal/SKILL.md) | Subtract and reuse before adding; keep diffs small and reversible |
 | Lenses | [unslop](skills/unslop/SKILL.md) | Remove AI filler, clichés, and buzzwords in English and Chinese |
+| MeoZ 数据 | [meoz](skills/meoz/SKILL.md) | 使用猫爪数据查询基础资料、日周月行情、集合竞价、情绪指标、财务、资金和龙虎榜等接口；按需求检索逐接口文档、执行查询、配置 API Key 或更新文档。分钟、常规分笔、逐笔及对应订阅由猫头鹰数据 Skill 提供。 |
+| MeoZ 数据 | [meoz-market](skills/meoz-market/SKILL.md) | 使用猫头鹰数据的分钟、分笔、逐笔接口与实时订阅、文件下载能力，并从 t.meoz.cn 同步对应接口契约。 |
 
 ## Install
 
