@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -216,29 +216,88 @@ function escapeAppleScript(text: string): string {
   return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\s+/g, " ").trim();
 }
 
-function sendDesktopNotification(heading: string, body: string): void {
-  if (process.platform !== "darwin") return;
-  try {
-    const safeTitle = escapeAppleScript(heading.slice(0, 80));
-    const safeBody = escapeAppleScript(body.slice(0, 200));
-    spawnSync(
-      "osascript",
-      ["-e", `display notification "${safeBody}" with title "${safeTitle}"`],
-      { timeout: 5_000, stdio: "ignore" },
-    );
-  } catch {
-    // Best-effort notification: never disrupt workflow execution.
-  }
+function cleanChildEnv(): Record<string, string> {
+  const home = homedir();
+  const basePath = process.env.PATH ?? "/usr/bin:/bin:/usr/sbin:/sbin";
+  const localBin = join(home, ".local", "bin");
+  const fullPath = basePath.includes(localBin) ? basePath : `${localBin}:${basePath}`;
+  const env: Record<string, string> = {
+    HOME: home,
+    PATH: fullPath,
+  };
+  if (process.env.USER) env.USER = process.env.USER;
+  if (process.env.LOGNAME) env.LOGNAME = process.env.LOGNAME;
+  if (process.env.TMPDIR) env.TMPDIR = process.env.TMPDIR;
+  if (process.env.LANG) env.LANG = process.env.LANG;
+  return env;
 }
 
-function sendThreadMessage(threadId: string, message: string): void {
-  try {
-    spawnSync(findT3Bin(), ["thread", "send", threadId, message], {
-      timeout: 15_000,
-      stdio: "ignore",
-    });
-  } catch {
-    // Best-effort callback: never disrupt workflow execution.
+function runChildAsync(
+  cmd: string,
+  args: ReadonlyArray<string>,
+  timeoutMs: number,
+): Promise<{ ok: boolean; code: number | null; stderr: string }> {
+  return new Promise((resolve) => {
+    let settled = false;
+    let output = "";
+    const finish = (ok: boolean, code: number | null, errText: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ ok, code, stderr: errText.trim() });
+    };
+    let child;
+    try {
+      child = spawn(cmd, [...args], {
+        stdio: ["ignore", "pipe", "pipe"],
+        env: cleanChildEnv(),
+      });
+    } catch (err) {
+      finish(false, null, err instanceof Error ? err.message : String(err));
+      return;
+    }
+    const timer = setTimeout(() => {
+      try {
+        child.kill("SIGTERM");
+      } catch {
+        // ignore
+      }
+      finish(false, null, `timed out after ${timeoutMs}ms${output ? ` (${output.trim()})` : ""}`);
+    }, timeoutMs);
+    const appendOut = (chunk: Buffer | string) => {
+      if (output.length < 1_000) output += String(chunk);
+    };
+    child.stdout?.on("data", appendOut);
+    child.stderr?.on("data", appendOut);
+    child.on("error", (err: Error) => finish(false, null, err.message));
+    child.on("close", (code: number | null) => finish(code === 0, code, output));
+  });
+}
+
+async function sendDesktopNotification(heading: string, body: string): Promise<void> {
+  if (process.platform !== "darwin") return;
+  const safeTitle = escapeAppleScript(heading.slice(0, 80));
+  const safeBody = escapeAppleScript(body.slice(0, 200));
+  await runChildAsync(
+    "osascript",
+    ["-e", `display notification "${safeBody}" with title "${safeTitle}"`],
+    5_000,
+  );
+}
+
+async function sendThreadMessage(
+  threadId: string,
+  message: string,
+  runDir?: string,
+): Promise<void> {
+  // Must stay async (non-blocking): `t3 thread send` calls back into this same T3 server's
+  // event loop over HTTP, so spawnSync would deadlock until timeout.
+  const res = await runChildAsync(findT3Bin(), ["thread", "send", threadId, message], 15_000);
+  if (!res.ok && runDir) {
+    appendStatusLine(
+      runDir,
+      `WARN thread-notify failed (code=${res.code ?? "null"}): ${res.stderr || "unknown error"}`,
+    );
   }
 }
 
@@ -566,23 +625,23 @@ export default workflow(
 
         appendStatusLine(runDir, `END (${detail})`);
         if (desktopNotify) {
-          sendDesktopNotification(`T3 Flow ${end.outcome} · ${payload.title}`, detail);
+          yield* Effect.promise(() =>
+            sendDesktopNotification(`T3 Flow ${end.outcome} · ${payload.title}`, detail),
+          );
         }
         if (payload.notifyThreadId && notifyMode !== "off") {
-          sendThreadMessage(
-            payload.notifyThreadId,
-            [
-              "[dynamic-flow event: run-ended]",
-              `Run: ${end.id} (${payload.title})`,
-              `Outcome: ${detail}`,
-              `Artifacts dir: ${runDir}`,
-              existsSync(statusFile) ? `Status log: ${statusFile}` : "",
-              "",
-              "Summarize the final workflow outcome and key artifacts concisely for the user (inspect status log or `t3 workflow show` if needed).",
-            ]
-              .filter(Boolean)
-              .join("\n"),
-          );
+          const endMsg = [
+            "[dynamic-flow event: run-ended]",
+            `Run: ${end.id} (${payload.title})`,
+            `Outcome: ${detail}`,
+            `Artifacts dir: ${runDir}`,
+            existsSync(statusFile) ? `Status log: ${statusFile}` : "",
+            "",
+            "Summarize the final workflow outcome and key artifacts concisely for the user (inspect status log or `t3 workflow show` if needed).",
+          ]
+            .filter(Boolean)
+            .join("\n");
+          yield* Effect.promise(() => sendThreadMessage(payload.notifyThreadId!, endMsg, runDir));
         }
       }),
   },
@@ -635,9 +694,15 @@ export default workflow(
           { returns: Schema.Void },
           Effect.gen(function* () {
             appendStatusLine(runDir, opts.statusLine);
-            if (desktopNotify) sendDesktopNotification(opts.desktopTitle, opts.desktopBody);
+            if (desktopNotify) {
+              yield* Effect.promise(() =>
+                sendDesktopNotification(opts.desktopTitle, opts.desktopBody),
+              );
+            }
             if (shouldSendThread && payload.notifyThreadId && opts.threadMessage) {
-              sendThreadMessage(payload.notifyThreadId, opts.threadMessage);
+              const tid = payload.notifyThreadId;
+              const msg = opts.threadMessage;
+              yield* Effect.promise(() => sendThreadMessage(tid, msg, runDir));
             }
           }),
         );
