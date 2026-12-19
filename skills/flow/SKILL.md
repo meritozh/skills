@@ -81,7 +81,7 @@ t3 workflow start dynamic-flow --key "<slug>-<timestamp>" --input '<json>'
 
 ### Compact payload shape
 
-Top-level fields accepted by `dynamic-flow` (v3):
+Top-level fields accepted by `dynamic-flow`:
 - `title`: run display title
 - `project`: absolute path to the target repo
 - `goal`: concise task description shared across nodes
@@ -106,7 +106,7 @@ When `dynamic-flow` pushes an event back into this thread:
 
 ### Prompt-budget & handoff hygiene
 
-- T3 Code enforces a **120,000-character per-message limit**. `dynamic-flow` v3 automatically spills any node `summary` > 4,000 chars into `artifactsDir` and enforces a hard 90,000-char brief cap, passing file paths to downstream nodes.
+- T3 Code enforces a **120,000-character per-message limit**. `dynamic-flow` automatically spills any node `summary` > 4,000 chars into `artifactsDir` and enforces a hard 90,000-char brief cap, passing file paths to downstream nodes.
 - Never instruct nodes to stuff multi-page proposals into `summary`, and never use `/tmp` for durable workflow handoffs (runs can pause for days and `/tmp` gets cleared).
 
 After launching, report the run id and confirm that approval gates, failures, and completion will push directly back to this thread (with desktop notifications on each stage).

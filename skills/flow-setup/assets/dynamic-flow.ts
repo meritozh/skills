@@ -86,28 +86,7 @@ const StageSpec = Schema.Struct({
   fix: Schema.optional(NodeSpec),
 });
 
-const FlowPayloadV1 = Schema.Struct({
-  title: Schema.String,
-  project: Schema.String,
-  goal: Schema.String,
-  tags: Schema.optional(Schema.Array(Schema.String)),
-  skillsDir: Schema.optional(Schema.String),
-  defaultUltracode: Schema.optional(Schema.Boolean),
-  stages: Schema.Array(StageSpec),
-});
-
-const FlowPayloadV2 = Schema.Struct({
-  title: Schema.String,
-  project: Schema.String,
-  goal: Schema.String,
-  tags: Schema.optional(Schema.Array(Schema.String)),
-  skillsDir: Schema.optional(Schema.String),
-  artifactsDir: Schema.optional(Schema.String),
-  defaultUltracode: Schema.optional(Schema.Boolean),
-  stages: Schema.Array(StageSpec),
-});
-
-const FlowPayloadV3 = Schema.Struct({
+const FlowPayload = Schema.Struct({
   title: Schema.String,
   project: Schema.String,
   goal: Schema.String,
@@ -447,7 +426,7 @@ function buildBrief(opts: {
   };
   skillsMap: Record<string, string>;
   results: Record<string, StoredResult>;
-  runDir?: string;
+  runDir: string;
   extraInstruction?: string;
 }): string {
   const { goal, node, skillsMap, results, runDir, extraInstruction } = opts;
@@ -461,15 +440,11 @@ function buildBrief(opts: {
     "- You are a single atomic node inside a T3 `dynamic-flow` run. Stay focused on this node's scoped task.",
     "- Synchronous, non-conflicting subagents that finish within your turn (e.g., read-only research helpers, or disjoint edits inside your own isolated worktree) are fine.",
     "- Do not invoke `/flow`, start another workflow, launch cross-turn async `delegate_task` waits, or spawn editing subagents that could contend on a shared workspace.",
+    `- Durable run artifacts directory: \`${runDir}\` (persistent across restarts; never use \`/tmp\` for handoff files).`,
   ];
   if (node.ultracode) {
     boundaryLines.push(
       "- Ultracode was explicitly enabled for this node; stay within your assigned workspace and scope.",
-    );
-  }
-  if (runDir) {
-    boundaryLines.push(
-      `- Durable run artifacts directory: \`${runDir}\` (persistent across restarts; never use \`/tmp\` for handoff files).`,
     );
   }
 
@@ -481,9 +456,7 @@ function buildBrief(opts: {
         '- status: "done" | "needs_changes" | "blocked"',
         `- summary: concise, evidence-backed executive summary (keep <= ${INLINE_SUMMARY_CAP} characters)`,
         "- artifacts: optional list of key file paths, branch names, or URLs",
-        runDir
-          ? `- For detailed proposals, research reports, or long analyses, write the full document to \`${join(runDir, `${sanitizeSegment(node.id)}.md`)}\` (or a repo path requested by the task), list that path in \`artifacts\`, and keep \`summary\` short.`
-          : "- For long reports or proposals, write the full document to a file, list its path in `artifacts`, and keep `summary` concise.",
+        `- For detailed proposals, research reports, or long analyses, write the full document to \`${join(runDir, `${sanitizeSegment(node.id)}.md`)}\` (or a repo path requested by the task), list that path in \`artifacts\`, and keep \`summary\` short.`,
       ].join("\n");
 
   const coreBeforePrior = [
@@ -572,16 +545,53 @@ type PayloadInput = {
   }>;
 };
 
-function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
-  const enableDurableSpill = mode === "v2" || mode === "v3";
-  const enablePushUx = mode === "v3";
+export default workflow(
+  "dynamic-flow",
+  {
+    version: 2,
+    payload: FlowPayload,
+    asks: {
+      gate: "Workflow gate",
+      expand: "Approve dynamic stages",
+      loop: "Loop resolution",
+      failure: "Failed node recovery",
+    },
+    onEnd: (payload: PayloadInput, end: { id: string; outcome: string; reason?: string }) =>
+      Effect.gen(function* () {
+        const notifyMode = payload.notifyMode ?? "gates";
+        const desktopNotify = payload.desktopNotify !== false;
+        const runDir = resolveRunDirPath(end.id, payload.artifactsDir);
+        const statusFile = join(runDir, "status.md");
+        const detail = end.reason ? `${end.outcome}: ${end.reason}` : end.outcome;
 
-  return Effect.fn(function* (payload: PayloadInput, run: { id: string }) {
+        appendStatusLine(runDir, `END (${detail})`);
+        if (desktopNotify) {
+          sendDesktopNotification(`T3 Flow ${end.outcome} · ${payload.title}`, detail);
+        }
+        if (payload.notifyThreadId && notifyMode !== "off") {
+          sendThreadMessage(
+            payload.notifyThreadId,
+            [
+              "[dynamic-flow event: run-ended]",
+              `Run: ${end.id} (${payload.title})`,
+              `Outcome: ${detail}`,
+              `Artifacts dir: ${runDir}`,
+              existsSync(statusFile) ? `Status log: ${statusFile}` : "",
+              "",
+              "Summarize the final workflow outcome and key artifacts concisely for the user (inspect status log or `t3 workflow show` if needed).",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          );
+        }
+      }),
+  },
+  Effect.fn(function* (payload: PayloadInput, run: { id: string }) {
     yield* title(payload.title);
     if (payload.tags && payload.tags.length > 0) {
       yield* tags([...payload.tags]);
     }
-    if (enablePushUx && payload.notifyThreadId) {
+    if (payload.notifyThreadId) {
       yield* subject({ threadId: payload.notifyThreadId });
     }
 
@@ -596,15 +606,13 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
       }),
     );
 
-    const runDir = enableDurableSpill
-      ? yield* step(
-          "init-run-dir",
-          { returns: Schema.String },
-          Effect.gen(function* () {
-            return ensureRunDir(run.id, payload.artifactsDir);
-          }),
-        )
-      : undefined;
+    const runDir = yield* step(
+      "init-run-dir",
+      { returns: Schema.String },
+      Effect.gen(function* () {
+        return ensureRunDir(run.id, payload.artifactsDir);
+      }),
+    );
 
     const notifyEvent = (
       stepName: string,
@@ -617,7 +625,6 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
       },
     ) =>
       Effect.gen(function* () {
-        if (!enablePushUx) return;
         const shouldSendThread =
           Boolean(payload.notifyThreadId && opts.threadMessage) &&
           notifyMode !== "off" &&
@@ -627,7 +634,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
           stepName,
           { returns: Schema.Void },
           Effect.gen(function* () {
-            if (runDir) appendStatusLine(runDir, opts.statusLine);
+            appendStatusLine(runDir, opts.statusLine);
             if (desktopNotify) sendDesktopNotification(opts.desktopTitle, opts.desktopBody);
             if (shouldSendThread && payload.notifyThreadId && opts.threadMessage) {
               sendThreadMessage(payload.notifyThreadId, opts.threadMessage);
@@ -648,9 +655,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
       },
     ) =>
       Effect.gen(function* () {
-        if (!enableDurableSpill || !runDir || value.summary.length <= INLINE_SUMMARY_CAP) {
-          return value;
-        }
+        if (value.summary.length <= INLINE_SUMMARY_CAP) return value;
         return yield* step(
           `${stepName}/spill`,
           { returns: NodeOutput },
@@ -705,11 +710,6 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
           if (opts.node.runtimeMode) agentOpts.runtimeMode = opts.node.runtimeMode;
           if (opts.node.interactionMode) agentOpts.interactionMode = opts.node.interactionMode;
 
-          if (!enablePushUx) {
-            const out = yield* agent(stepName, agentOpts);
-            return { stepName, skipped: false, value: out.value as T };
-          }
-
           const attemptOut = yield* agent.try(stepName, agentOpts);
           if (attemptOut.outcome === "done") {
             return { stepName, skipped: false, value: attemptOut.value as T };
@@ -727,7 +727,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
               `Node: ${opts.node.id} (${opts.node.action}, attempt #${attempt})`,
               `Reason: ${attemptOut.reason}`,
               attemptOut.thread ? `Child thread: ${attemptOut.thread}` : "",
-              runDir ? `Artifacts dir: ${runDir}` : "",
+              `Artifacts dir: ${runDir}`,
               "",
               "Report this failure concisely to the user and ask them to pick: `retry`, `skip`, or `stop` (with optional guidance).",
               `Once they reply, submit via: t3 workflow signal '{"choice":"<choice>","reason":"<optional guidance>"}' --run ${run.id} --wait ${failWait}`,
@@ -842,12 +842,10 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
               "[dynamic-flow event: stage-done]",
               `Run: ${run.id} (${payload.title})`,
               `Stage: ${stage.id} (${outputs.map((o) => `${o.id}=${o.value.status}`).join(", ")})`,
-              runDir ? `Status log: ${join(runDir, "status.md")}` : "",
+              `Status log: ${join(runDir, "status.md")}`,
               "",
               "Relay a concise 2-4 line progress update to the user. Do not run tools or start extra work.",
-            ]
-              .filter(Boolean)
-              .join("\n"),
+            ].join("\n"),
           });
           return;
         }
@@ -873,12 +871,10 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
             "[dynamic-flow event: stage-done]",
             `Run: ${run.id} (${payload.title})`,
             `Stage: ${stage.id} (${completedIds.join(", ")})`,
-            runDir ? `Status log: ${join(runDir, "status.md")}` : "",
+            `Status log: ${join(runDir, "status.md")}`,
             "",
             "Relay a concise 2-4 line progress update to the user. Do not run tools or start extra work.",
-          ]
-            .filter(Boolean)
-            .join("\n"),
+          ].join("\n"),
         });
       });
 
@@ -918,7 +914,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
             `Gate: ${stage.id} — ${askTitle}`,
             `Choices: ${choices.join(", ")}`,
             artifactPaths.length > 0 ? `Artifacts: ${artifactPaths.join(", ")}` : "",
-            runDir ? `Run dir: ${runDir}` : "",
+            `Run dir: ${runDir}`,
             "",
             "Summarize the relevant prior outputs/artifacts concisely and ask the user to choose one of the choices above (with optional note).",
             `When they reply, submit via: t3 workflow signal '{"choice":"<choice>","reason":"<optional note>"}' --run ${run.id} --wait ${waitName}`,
@@ -956,9 +952,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
           "Return structured JSON matching ExpandOutput:",
           '- status: "done" | "blocked"',
           `- summary: concise synthesis of decisions, trade-offs, and chosen direction (keep <= ${INLINE_SUMMARY_CAP} characters)`,
-          runDir
-            ? `- If your synthesis is long, write the full plan to \`${join(runDir, `${sanitizeSegment(planner.id)}.md`)}\` and reference that path in \`summary\` and downstream node tasks.`
-            : "- If your synthesis is long, write the full plan to a file and reference that path instead of pasting it verbatim.",
+          `- If your synthesis is long, write the full plan to \`${join(runDir, `${sanitizeSegment(planner.id)}.md`)}\` and reference that path in \`summary\` and downstream node tasks.`,
           '- nextStages: ordered array of stages to execute next. Each stage has { id, mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, ultracode?, workspace?: "root" | "worktree", timeout? }] }.',
           'Use workspace: "worktree" for parallel code-editing nodes. Leave ultracode omitted/false unless specifically requested. Keep node ids unique.',
         ].join("\n");
@@ -1003,23 +997,20 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
 
         let nextStages = plannedValue.nextStages;
         if (stage.confirm !== false && nextStages.length > 0) {
-          const planDocPath =
-            enablePushUx && runDir
-              ? yield* step(
-                  `${prefix}/expand-write-plan-${stage.id}`,
-                  { returns: Schema.String },
-                  Effect.gen(function* () {
-                    return writeExpandedPlanDoc(
-                      runDir,
-                      stage.id,
-                      storedPlan.summary,
-                      storedPlan.artifacts,
-                      nextStages,
-                      payload.defaultUltracode,
-                    );
-                  }),
-                )
-              : undefined;
+          const planDocPath = yield* step(
+            `${prefix}/expand-write-plan-${stage.id}`,
+            { returns: Schema.String },
+            Effect.gen(function* () {
+              return writeExpandedPlanDoc(
+                runDir,
+                stage.id,
+                storedPlan.summary,
+                storedPlan.artifacts,
+                nextStages,
+                payload.defaultUltracode,
+              );
+            }),
+          );
 
           const preview = nextStages.map((es) => ({
             id: es.id,
@@ -1049,7 +1040,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
               "[dynamic-flow event: expand-approval]",
               `Run: ${run.id} (${payload.title})`,
               `Stage: ${stage.id} — ${askTitle}`,
-              planDocPath ? `Full plan file (read this to avoid truncation): ${planDocPath}` : "",
+              `Full plan file (read this to avoid truncation): ${planDocPath}`,
               storedPlan.artifacts?.length ? `Artifacts: ${storedPlan.artifacts.join(", ")}` : "",
               "Choices: approve, approve-ultracode, stop",
               "",
@@ -1066,7 +1057,7 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
             choices: ["approve", "approve-ultracode", "stop"],
             data: {
               summary: storedPlan.summary,
-              ...(planDocPath ? { planFile: planDocPath } : {}),
+              planFile: planDocPath,
               ...(storedPlan.artifacts?.length ? { artifacts: storedPlan.artifacts } : {}),
               nextStages: preview,
             },
@@ -1151,12 +1142,10 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
               "[dynamic-flow event: stage-done]",
               `Run: ${run.id} (${payload.title})`,
               `Stage: ${stage.id} (all checks passed)`,
-              runDir ? `Status log: ${join(runDir, "status.md")}` : "",
+              `Status log: ${join(runDir, "status.md")}`,
               "",
               "Relay a concise 2-3 line progress update to the user. Do not run tools or start extra work.",
-            ]
-              .filter(Boolean)
-              .join("\n"),
+            ].join("\n"),
           });
         } else {
           const waitName = `${prefix}/loop-ask-${stage.id}`;
@@ -1196,69 +1185,6 @@ function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
       }
     }
 
-    return runDir ? { goal: payload.goal, runDir, results } : { goal: payload.goal, results };
-  });
-}
-
-const ASKS_V1_V2 = {
-  gate: "Workflow gate",
-  expand: "Approve dynamic stages",
-  loop: "Loop resolution",
-};
-
-const ASKS_V3 = {
-  ...ASKS_V1_V2,
-  failure: "Failed node recovery",
-};
-
-// Keep v1 and v2 registered so in-flight runs finish cleanly alongside v3.
-workflow(
-  "dynamic-flow",
-  { version: 1, payload: FlowPayloadV1, asks: ASKS_V1_V2 },
-  makeDynamicFlowBody("v1"),
-);
-
-workflow(
-  "dynamic-flow",
-  { version: 2, payload: FlowPayloadV2, asks: ASKS_V1_V2 },
-  makeDynamicFlowBody("v2"),
-);
-
-export default workflow(
-  "dynamic-flow",
-  {
-    version: 3,
-    payload: FlowPayloadV3,
-    asks: ASKS_V3,
-    onEnd: (payload: PayloadInput, end: { id: string; outcome: string; reason?: string }) =>
-      Effect.gen(function* () {
-        const notifyMode = payload.notifyMode ?? "gates";
-        const desktopNotify = payload.desktopNotify !== false;
-        const runDir = resolveRunDirPath(end.id, payload.artifactsDir);
-        const statusFile = join(runDir, "status.md");
-        const detail = end.reason ? `${end.outcome}: ${end.reason}` : end.outcome;
-
-        appendStatusLine(runDir, `END (${detail})`);
-        if (desktopNotify) {
-          sendDesktopNotification(`T3 Flow ${end.outcome} · ${payload.title}`, detail);
-        }
-        if (payload.notifyThreadId && notifyMode !== "off") {
-          sendThreadMessage(
-            payload.notifyThreadId,
-            [
-              "[dynamic-flow event: run-ended]",
-              `Run: ${end.id} (${payload.title})`,
-              `Outcome: ${detail}`,
-              `Artifacts dir: ${runDir}`,
-              existsSync(statusFile) ? `Status log: ${statusFile}` : "",
-              "",
-              "Summarize the final workflow outcome and key artifacts concisely for the user (inspect status log or `t3 workflow show` if needed).",
-            ]
-              .filter(Boolean)
-              .join("\n"),
-          );
-        }
-      }),
-  },
-  makeDynamicFlowBody("v3"),
+    return { goal: payload.goal, runDir, results };
+  }),
 );
