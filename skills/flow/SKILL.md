@@ -9,8 +9,8 @@ Compose atomic skills into a dynamic execution graph and dispatch it on T3 Code.
 
 ## 1. Choose the dispatch tier
 
-- **Small / single-model work** (1–2 steps, localized change, or a task you want to run single-session with Claude's own `ultracode` + atomic skills inline): stay in the current thread—compose atomic skills inline or run one `delegate_task`. Do not spin up a durable workflow unnecessarily.
-- **Multi-stage / parallel / multi-model / human-gated** (default for non-trivial work needing cross-provider review, 3-model council, parallel worktrees, or durable checkpoints/approvals): dispatch via the `dynamic-flow` T3 Durable Workflow (`t3 workflow start dynamic-flow`). Install or update it via `/flow-setup`.
+- **Small / interactive short-to-medium work** (1–3 stages, single-session Claude `ultracode`, or interactive multi-model steps that do not need server-restart durability): stay in the current thread—compose atomic skills inline or dispatch T3 `delegate_task` children (native child threads stay visible directly under your thread and wake it automatically when done).
+- **Long-running / durable / checkpointed pipelines** (multi-stage builds, 3-model council → expand → multi-step implementation → verify/review loop): dispatch via the `dynamic-flow` T3 Durable Workflow (`t3 workflow start dynamic-flow`). Install or update it via `/flow-setup`. Always pass `notifyThreadId` (from `orchestrator_capabilities().parentThreadId`) so gates, failures, and completion push straight back to this thread.
 - **Triggers or long-lived watchers** (`every`, `daily`, `webhook`, `issues.opened`, `pullRequests.opened`, `pullRequests.wait`, `within` pools): author a dedicated `~/.t3/workflows/<name>.ts` file following T3 Workflows rules, show a brief summary, and start it after confirmation.
 
 ## 2. Atomic building blocks
@@ -42,8 +42,8 @@ When a task is complex, architectural, ambiguous, or has no standard paradigm:
    - `preset: "opus"` (`claudeAgent` / `claude-opus-5-5`)
    - `preset: "astra"` (`codex` / `gpt-6.3-astra`)
    - `preset: "carbon"` (`antigravity` / `gemini-4-carbon`)
-   Each independently explores the workspace and proposes its own solution.
-2. **Synthesis (`plan` or `expand`)**: feed all three proposals (`inputsFrom: [...]`) into `preset: "opus"` (`claude-opus-5-5`) using `/plan` + `/first-principles` + `/options` to synthesize agreements, surface genuine trade-offs, and propose the execution plan.
+   Each writes its **full proposal to a durable file** in the run's artifact directory (never `/tmp`, and never pasted verbatim into `summary`—keep `summary` ≤ 4,000 chars and list the file path in `artifacts`). If the user wants the research committed, pass `artifactsDir` or copy into `docs/research/` in the repo.
+2. **Synthesis (`plan` or `expand`)**: feed `inputsFrom: [...]` into `preset: "opus"` (`claude-opus-5-5`) using `/plan` + `/first-principles` + `/options`. Instruct it to **read the artifact files directly from disk** rather than relying on inline summaries, synthesize agreements and trade-offs, and keep its own `summary` ≤ 4,000 chars.
 3. **Human Gate (`ask`)**: pause for the user to pick/adjust the direction before writing code.
 
 ## 4. Preview the dispatch graph before launching
@@ -81,17 +81,32 @@ t3 workflow start dynamic-flow --key "<slug>-<timestamp>" --input '<json>'
 
 ### Compact payload shape
 
-Top-level fields accepted by `dynamic-flow`:
+Top-level fields accepted by `dynamic-flow` (v3):
 - `title`: run display title
 - `project`: absolute path to the target repo
 - `goal`: concise task description shared across nodes
 - `tags?`: string tags for `t3 workflow list --tag`
 - `skillsDir?`: override skill folder (defaults to `~/.agents/skills`, fallback `~/.claude/skills`)
+- `artifactsDir?`: durable directory for long node outputs and spilled summaries (defaults to `~/.t3/flow-runs/<runId>`, never `/tmp`)
 - `defaultUltracode?`: boolean (default `false`); enables Claude `ultracode` across all Claude nodes unless overridden per node
+- `notifyThreadId?`: originating T3 thread id (get from `orchestrator_capabilities().parentThreadId`); links the run via `subject` and pushes callbacks back to this thread
+- `notifyMode?`: `"gates"` (default: macOS desktop notification on every stage, thread push on approval gates, node failures, and run end) | `"stages"` (also push every stage completion to the thread) | `"off"`
+- `desktopNotify?`: boolean (default `true`); macOS desktop notifications on stage completion, gates, failures, and end
 - `stages`: ordered array of stage objects, each with `id` and `kind`:
   - `kind: "agents"`: `{ mode?: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, model?, ultracode?, workspace?, baseRef?, startFromOrigin?, timeout? }] }`
   - `kind: "ask"`: `{ title, choices?, inputsFrom?, timeout? }`
-  - `kind: "expand"`: `{ planner: NodeSpec, confirm?: boolean, askTitle?, timeout? }` — planner returns `{ status, summary, nextStages }` which execute dynamically after optional approval
+  - `kind: "expand"`: `{ planner: NodeSpec, confirm?: boolean, askTitle?, timeout? }` — planner returns `{ status, summary, nextStages }`; writes full plan to `<runDir>/plan-<stageId>.md` and asks for approval before running dynamically
   - `kind: "loop"`: `{ maxRounds?: number, checks: NodeSpec[], fix: NodeSpec }` — repeats `checks` → `fix` while any check returns `needs_changes`
 
-After launching, report the run id and how to track or answer questions (`Open workflows` / `Needs you` in T3, or `t3 workflow show <run>`).
+### Handling `[dynamic-flow event]` callbacks
+
+When `dynamic-flow` pushes an event back into this thread:
+- `expand-approval` / `gate` / `node-failed`: read any referenced plan/artifact file (so nothing is truncated), present a concise summary + the exact choices to the user, and once they reply submit via the provided `t3 workflow signal ... --run <id> --wait <wait>` command.
+- `stage-done` / `run-ended`: relay a concise summary with artifact paths; do not start extra work unless asked.
+
+### Prompt-budget & handoff hygiene
+
+- T3 Code enforces a **120,000-character per-message limit**. `dynamic-flow` v3 automatically spills any node `summary` > 4,000 chars into `artifactsDir` and enforces a hard 90,000-char brief cap, passing file paths to downstream nodes.
+- Never instruct nodes to stuff multi-page proposals into `summary`, and never use `/tmp` for durable workflow handoffs (runs can pause for days and `/tmp` gets cleared).
+
+After launching, report the run id and confirm that approval gates, failures, and completion will push directly back to this thread (with desktop notifications on each stage).

@@ -8,7 +8,7 @@ description: "Read-only codebase and problem discovery: map files, call paths, c
 Read-only discovery. Map reality before deciding or editing anything.
 
 ## Rules
-- Never modify files or state.
+- Never modify repository or project files (writing a standalone research report to a caller-designated artifact path outside the repo is fine when requested).
 - Read the actual code, config, and tests—never infer behavior from filenames or memory.
 - Trace callers, callees, shared state, and hard constraints (types, schemas, runtime limits, existing tests).
 - Separate verified facts (with `path:line` or symbol names) from open questions.

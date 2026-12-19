@@ -1,8 +1,16 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-const { workflow, step, agent, ask, stop, title, tags } = T3;
+const { workflow, step, agent, ask, stop, title, tags, subject } = T3;
+
+// T3 Code enforces a 120,000-character limit per thread message.
+// Keep inline summaries compact, spill oversized outputs to a durable run dir
+// (outside /tmp), and hard-cap every agent brief well below the limit.
+const INLINE_SUMMARY_CAP = 4_000;
+const SPILL_EXCERPT_CHARS = 2_400;
+const MAX_BRIEF_CHARS = 90_000;
 
 const ActionName = Schema.Literals([
   "explore",
@@ -16,6 +24,8 @@ const ActionName = Schema.Literals([
 ]);
 
 const PresetName = Schema.Literals(["opus", "sonnet", "astra", "carbon", "neon"]);
+
+const NotifyMode = Schema.Literals(["gates", "stages", "off"]);
 
 const ModelOptionSpec = Schema.Struct({
   id: Schema.String,
@@ -76,13 +86,38 @@ const StageSpec = Schema.Struct({
   fix: Schema.optional(NodeSpec),
 });
 
-const FlowPayload = Schema.Struct({
+const FlowPayloadV1 = Schema.Struct({
   title: Schema.String,
   project: Schema.String,
   goal: Schema.String,
   tags: Schema.optional(Schema.Array(Schema.String)),
   skillsDir: Schema.optional(Schema.String),
   defaultUltracode: Schema.optional(Schema.Boolean),
+  stages: Schema.Array(StageSpec),
+});
+
+const FlowPayloadV2 = Schema.Struct({
+  title: Schema.String,
+  project: Schema.String,
+  goal: Schema.String,
+  tags: Schema.optional(Schema.Array(Schema.String)),
+  skillsDir: Schema.optional(Schema.String),
+  artifactsDir: Schema.optional(Schema.String),
+  defaultUltracode: Schema.optional(Schema.Boolean),
+  stages: Schema.Array(StageSpec),
+});
+
+const FlowPayloadV3 = Schema.Struct({
+  title: Schema.String,
+  project: Schema.String,
+  goal: Schema.String,
+  tags: Schema.optional(Schema.Array(Schema.String)),
+  skillsDir: Schema.optional(Schema.String),
+  artifactsDir: Schema.optional(Schema.String),
+  defaultUltracode: Schema.optional(Schema.Boolean),
+  notifyThreadId: Schema.optional(Schema.String),
+  notifyMode: Schema.optional(NotifyMode),
+  desktopNotify: Schema.optional(Schema.Boolean),
   stages: Schema.Array(StageSpec),
 });
 
@@ -147,6 +182,10 @@ const ROLE_DEFAULTS: Record<string, ResolvedModel> = {
   write: MODEL_PRESETS.sonnet,
 };
 
+function sanitizeSegment(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "item";
+}
+
 function stripFrontmatter(markdown: string): string {
   return markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n*/, "").trim();
 }
@@ -169,6 +208,154 @@ function readSkillsMap(preferredDir?: string): Record<string, string> {
     }
   }
   return map;
+}
+
+function resolveRunDirPath(runId: string, preferredDir?: string): string {
+  return preferredDir || join(homedir(), ".t3", "flow-runs", sanitizeSegment(runId));
+}
+
+function ensureRunDir(runId: string, preferredDir?: string): string {
+  const dir = resolveRunDirPath(runId, preferredDir);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+function findT3Bin(): string {
+  const candidates = [
+    process.env.T3_BIN,
+    join(homedir(), ".local", "bin", "t3"),
+    "/opt/homebrew/bin/t3",
+    "/usr/local/bin/t3",
+  ].filter((p): p is string => Boolean(p));
+  for (const bin of candidates) {
+    if (existsSync(bin)) return bin;
+  }
+  return "t3";
+}
+
+function escapeAppleScript(text: string): string {
+  return text.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\s+/g, " ").trim();
+}
+
+function sendDesktopNotification(heading: string, body: string): void {
+  if (process.platform !== "darwin") return;
+  try {
+    const safeTitle = escapeAppleScript(heading.slice(0, 80));
+    const safeBody = escapeAppleScript(body.slice(0, 200));
+    spawnSync(
+      "osascript",
+      ["-e", `display notification "${safeBody}" with title "${safeTitle}"`],
+      { timeout: 5_000, stdio: "ignore" },
+    );
+  } catch {
+    // Best-effort notification: never disrupt workflow execution.
+  }
+}
+
+function sendThreadMessage(threadId: string, message: string): void {
+  try {
+    spawnSync(findT3Bin(), ["thread", "send", threadId, message], {
+      timeout: 15_000,
+      stdio: "ignore",
+    });
+  } catch {
+    // Best-effort callback: never disrupt workflow execution.
+  }
+}
+
+function appendStatusLine(runDir: string, line: string): void {
+  try {
+    mkdirSync(runDir, { recursive: true });
+    appendFileSync(join(runDir, "status.md"), `- ${line}\n`, "utf8");
+  } catch {
+    // Best-effort status log.
+  }
+}
+
+type StoredResult = {
+  status: string;
+  summary: string;
+  artifacts?: ReadonlyArray<string>;
+};
+
+function spillSummaryToDisk(
+  runDir: string,
+  stepName: string,
+  value: {
+    status: "done" | "needs_changes" | "blocked";
+    summary: string;
+    artifacts?: ReadonlyArray<string>;
+  },
+): {
+  status: "done" | "needs_changes" | "blocked";
+  summary: string;
+  artifacts: Array<string>;
+} {
+  mkdirSync(runDir, { recursive: true });
+  const filePath = join(runDir, `${sanitizeSegment(stepName)}.md`);
+  writeFileSync(filePath, value.summary, "utf8");
+
+  const existing = value.artifacts ? [...value.artifacts] : [];
+  if (!existing.includes(filePath)) existing.push(filePath);
+
+  const excerpt = value.summary.slice(0, SPILL_EXCERPT_CHARS).trimEnd();
+  const compacted = [
+    excerpt,
+    "",
+    `[Truncated inline summary: full ${value.summary.length}-char output saved to ${filePath}. Read that file directly when full details are needed.]`,
+  ].join("\n");
+
+  return {
+    status: value.status,
+    summary: compacted,
+    artifacts: existing,
+  };
+}
+
+function writeExpandedPlanDoc(
+  runDir: string,
+  stageId: string,
+  summary: string,
+  artifacts: ReadonlyArray<string> | undefined,
+  nextStages: ReadonlyArray<{
+    id: string;
+    mode?: "serial" | "parallel";
+    concurrency?: number;
+    nodes: ReadonlyArray<NodeInput>;
+  }>,
+  defaultUltracode?: boolean,
+): string {
+  mkdirSync(runDir, { recursive: true });
+  const filePath = join(runDir, `plan-${sanitizeSegment(stageId)}.md`);
+  const lines: Array<string> = [
+    `# Expanded Plan: ${stageId}`,
+    "",
+    "## Synthesis Summary",
+    summary,
+  ];
+  if (artifacts && artifacts.length > 0) {
+    lines.push("", "## Referenced Artifacts", ...artifacts.map((a) => `- ${a}`));
+  }
+  lines.push("", "## Planned Stages");
+  for (let i = 0; i < nextStages.length; i++) {
+    const st = nextStages[i];
+    const mode = st.mode ?? "serial";
+    lines.push("", `### Stage ${i + 1}: \`${st.id}\` (${mode})`);
+    for (const n of st.nodes) {
+      const lenses = n.lenses?.length ? ` +${n.lenses.join(", +")}` : "";
+      const preset = n.preset ?? (n.model ? `${n.model.instanceId}/${n.model.model}` : "default");
+      const ultra = n.ultracode ?? defaultUltracode ?? false;
+      const ws = n.workspace ?? "root";
+      const timeout = n.timeout ?? "45 minutes";
+      const rt = n.runtimeMode ?? "default";
+      lines.push(
+        `- **\`${n.id}\`** (\`${n.action}\`${lenses}) | model: \`${preset}\` | ultracode: \`${ultra}\` | workspace: \`${ws}\` | runtimeMode: \`${rt}\` | timeout: \`${timeout}\``,
+      );
+      lines.push(`  - Task: ${n.task.replace(/\s+/g, " ").trim()}`);
+    }
+  }
+  writeFileSync(filePath, lines.join("\n") + "\n", "utf8");
+  return filePath;
 }
 
 function resolveModel(
@@ -210,12 +397,6 @@ function resolveModel(
     : { instanceId: base.instanceId, model: base.model };
 }
 
-type StoredResult = {
-  status: string;
-  summary: string;
-  artifacts?: ReadonlyArray<string>;
-};
-
 function selectInputs(
   results: Record<string, StoredResult>,
   inputsFrom?: ReadonlyArray<string>,
@@ -227,6 +408,31 @@ function selectInputs(
     if (results[key]) out.push([key, results[key]]);
   }
   return out;
+}
+
+function formatPriorOutputs(
+  prior: Array<[string, StoredResult]>,
+  maxChars: number,
+): string {
+  if (prior.length === 0) return "";
+  const formatEntry = ([id, res]: [string, StoredResult], summaryLimit?: number): string => {
+    const files = res.artifacts?.length
+      ? `\nArtifacts (read directly for full details): ${res.artifacts.join(", ")}`
+      : "";
+    let body = res.summary;
+    if (summaryLimit !== undefined && body.length > summaryLimit) {
+      const cut = Math.max(200, summaryLimit - 120);
+      body = `${body.slice(0, cut).trimEnd()}\n[Trimmed to fit brief budget; inspect listed artifact files for full text.]`;
+    }
+    return `## ${id} [${res.status}]\n${body}${files}`;
+  };
+
+  const full = prior.map((entry) => formatEntry(entry)).join("\n\n");
+  if (full.length <= maxChars) return `# Prior Outputs\n${full}`;
+
+  const perItemBudget = Math.max(400, Math.floor((maxChars - 200) / prior.length));
+  const compacted = prior.map((entry) => formatEntry(entry, perItemBudget)).join("\n\n");
+  return `# Prior Outputs\n${compacted}`;
 }
 
 function buildBrief(opts: {
@@ -241,9 +447,10 @@ function buildBrief(opts: {
   };
   skillsMap: Record<string, string>;
   results: Record<string, StoredResult>;
+  runDir?: string;
   extraInstruction?: string;
 }): string {
-  const { goal, node, skillsMap, results, extraInstruction } = opts;
+  const { goal, node, skillsMap, results, runDir, extraInstruction } = opts;
   const skillNames = [node.action, ...(node.lenses ?? [])];
   const skillBlocks = skillNames.map((name) => {
     const body = skillsMap[name];
@@ -256,36 +463,52 @@ function buildBrief(opts: {
     "- Do not invoke `/flow`, start another workflow, launch cross-turn async `delegate_task` waits, or spawn editing subagents that could contend on a shared workspace.",
   ];
   if (node.ultracode) {
-    boundaryLines.push("- Ultracode was explicitly enabled for this node; stay within your assigned workspace and scope.");
+    boundaryLines.push(
+      "- Ultracode was explicitly enabled for this node; stay within your assigned workspace and scope.",
+    );
+  }
+  if (runDir) {
+    boundaryLines.push(
+      `- Durable run artifacts directory: \`${runDir}\` (persistent across restarts; never use \`/tmp\` for handoff files).`,
+    );
   }
 
-  const sections = [
+  const outputContract = extraInstruction
+    ? `# Output Contract\n${extraInstruction}`
+    : [
+        "# Output Contract",
+        "Return structured JSON with:",
+        '- status: "done" | "needs_changes" | "blocked"',
+        `- summary: concise, evidence-backed executive summary (keep <= ${INLINE_SUMMARY_CAP} characters)`,
+        "- artifacts: optional list of key file paths, branch names, or URLs",
+        runDir
+          ? `- For detailed proposals, research reports, or long analyses, write the full document to \`${join(runDir, `${sanitizeSegment(node.id)}.md`)}\` (or a repo path requested by the task), list that path in \`artifacts\`, and keep \`summary\` short.`
+          : "- For long reports or proposals, write the full document to a file, list its path in `artifacts`, and keep `summary` concise.",
+      ].join("\n");
+
+  const coreBeforePrior = [
     `# Goal\n${goal}`,
     `# Node (${node.id} · ${skillNames.join(" + ")})\n${node.task}`,
     `# Execution Boundary\n${boundaryLines.join("\n")}`,
     `# Atomic Skills\n${skillBlocks.join("\n\n")}`,
   ];
 
+  const baseSize =
+    coreBeforePrior.reduce((n, s) => n + s.length + 2, 0) + outputContract.length + 2;
+  const priorBudget = Math.max(2_000, MAX_BRIEF_CHARS - baseSize);
   const prior = selectInputs(results, node.inputsFrom);
-  if (prior.length > 0) {
-    const formatted = prior
-      .map(([id, res]) => {
-        const files = res.artifacts?.length ? `\nArtifacts: ${res.artifacts.join(", ")}` : "";
-        return `## ${id} [${res.status}]\n${res.summary}${files}`;
-      })
-      .join("\n\n");
-    sections.push(`# Prior Outputs\n${formatted}`);
-  }
+  const priorSection = formatPriorOutputs(prior, priorBudget);
 
-  if (extraInstruction) {
-    sections.push(`# Output Contract\n${extraInstruction}`);
-  } else {
-    sections.push(
-      `# Output Contract\nReturn structured JSON with:\n- status: "done" | "needs_changes" | "blocked"\n- summary: concise, evidence-backed result for downstream nodes\n- artifacts: optional list of key file paths, branch names, or URLs`,
-    );
-  }
+  const sections = priorSection
+    ? [...coreBeforePrior, priorSection, outputContract]
+    : [...coreBeforePrior, outputContract];
 
-  return sections.join("\n\n");
+  const joined = sections.join("\n\n");
+  if (joined.length <= MAX_BRIEF_CHARS) return joined;
+
+  const suffix =
+    "\n\n[Brief truncated to stay within T3 message size limit. Inspect artifact files directly.]";
+  return `${joined.slice(0, MAX_BRIEF_CHARS - suffix.length)}${suffix}`;
 }
 
 function buildWorkspace(node: {
@@ -302,22 +525,68 @@ function buildWorkspace(node: {
   return ws;
 }
 
-export default workflow(
-  "dynamic-flow",
-  {
-    version: 1,
-    payload: FlowPayload,
-    asks: {
-      gate: "Workflow gate",
-      expand: "Approve dynamic stages",
-      loop: "Loop resolution",
-    },
-  },
-  Effect.fn(function* (payload) {
+type NodeInput = {
+  id: string;
+  action: string;
+  lenses?: ReadonlyArray<string>;
+  task: string;
+  inputsFrom?: ReadonlyArray<string>;
+  preset?: string;
+  model?: ResolvedModel;
+  ultracode?: boolean;
+  workspace?: "root" | "worktree";
+  baseRef?: string;
+  startFromOrigin?: boolean;
+  runtimeMode?: "full-access" | "auto" | "auto-accept-edits" | "approval-required";
+  interactionMode?: "default" | "plan";
+  timeout?: string;
+};
+
+type PayloadInput = {
+  title: string;
+  project: string;
+  goal: string;
+  tags?: ReadonlyArray<string>;
+  skillsDir?: string;
+  artifactsDir?: string;
+  defaultUltracode?: boolean;
+  notifyThreadId?: string;
+  notifyMode?: "gates" | "stages" | "off";
+  desktopNotify?: boolean;
+  stages: ReadonlyArray<{
+    id: string;
+    kind: "agents" | "ask" | "expand" | "loop";
+    mode?: "serial" | "parallel";
+    concurrency?: number;
+    nodes?: ReadonlyArray<NodeInput>;
+    title?: string;
+    choices?: ReadonlyArray<string>;
+    inputsFrom?: ReadonlyArray<string>;
+    timeout?: string;
+    planner?: NodeInput;
+    confirm?: boolean;
+    askTitle?: string;
+    maxRounds?: number;
+    checks?: ReadonlyArray<NodeInput>;
+    fix?: NodeInput;
+  }>;
+};
+
+function makeDynamicFlowBody(mode: "v1" | "v2" | "v3") {
+  const enableDurableSpill = mode === "v2" || mode === "v3";
+  const enablePushUx = mode === "v3";
+
+  return Effect.fn(function* (payload: PayloadInput, run: { id: string }) {
     yield* title(payload.title);
     if (payload.tags && payload.tags.length > 0) {
       yield* tags([...payload.tags]);
     }
+    if (enablePushUx && payload.notifyThreadId) {
+      yield* subject({ threadId: payload.notifyThreadId });
+    }
+
+    const notifyMode = payload.notifyMode ?? "gates";
+    const desktopNotify = payload.desktopNotify !== false;
 
     const skillsMap = yield* step(
       "load-skills",
@@ -327,53 +596,212 @@ export default workflow(
       }),
     );
 
+    const runDir = enableDurableSpill
+      ? yield* step(
+          "init-run-dir",
+          { returns: Schema.String },
+          Effect.gen(function* () {
+            return ensureRunDir(run.id, payload.artifactsDir);
+          }),
+        )
+      : undefined;
+
+    const notifyEvent = (
+      stepName: string,
+      opts: {
+        level: "stage" | "gate";
+        desktopTitle: string;
+        desktopBody: string;
+        statusLine: string;
+        threadMessage?: string;
+      },
+    ) =>
+      Effect.gen(function* () {
+        if (!enablePushUx) return;
+        const shouldSendThread =
+          Boolean(payload.notifyThreadId && opts.threadMessage) &&
+          notifyMode !== "off" &&
+          (opts.level === "gate" || notifyMode === "stages");
+
+        yield* step.try(
+          stepName,
+          { returns: Schema.Void },
+          Effect.gen(function* () {
+            if (runDir) appendStatusLine(runDir, opts.statusLine);
+            if (desktopNotify) sendDesktopNotification(opts.desktopTitle, opts.desktopBody);
+            if (shouldSendThread && payload.notifyThreadId && opts.threadMessage) {
+              sendThreadMessage(payload.notifyThreadId, opts.threadMessage);
+            }
+          }),
+        );
+      });
+
     const results: Record<string, StoredResult> = {};
     let lastImplementerInstanceId: string | undefined = undefined;
 
+    const maybeSpillNodeOutput = (
+      stepName: string,
+      value: {
+        status: "done" | "needs_changes" | "blocked";
+        summary: string;
+        artifacts?: ReadonlyArray<string>;
+      },
+    ) =>
+      Effect.gen(function* () {
+        if (!enableDurableSpill || !runDir || value.summary.length <= INLINE_SUMMARY_CAP) {
+          return value;
+        }
+        return yield* step(
+          `${stepName}/spill`,
+          { returns: NodeOutput },
+          Effect.gen(function* () {
+            return spillSummaryToDisk(runDir, stepName, value);
+          }),
+        );
+      });
+
+    const runAgentWithRecovery = <T>(opts: {
+      baseStepName: string;
+      node: NodeInput;
+      returnsSchema: unknown;
+      mergedResults: Record<string, StoredResult>;
+      extraInstruction?: string;
+      model: ResolvedModel;
+    }) =>
+      Effect.gen(function* () {
+        let attempt = 1;
+        let retryGuidance: string | undefined = undefined;
+
+        while (true) {
+          const stepName = attempt === 1 ? opts.baseStepName : `${opts.baseStepName}#${attempt}`;
+          const taskText = retryGuidance
+            ? `${opts.node.task}\n\nRetry guidance (attempt #${attempt}): ${retryGuidance}`
+            : opts.node.task;
+          const brief = buildBrief({
+            goal: payload.goal,
+            node: {
+              ...opts.node,
+              task: taskText,
+              ultracode: opts.node.ultracode ?? payload.defaultUltracode,
+            },
+            skillsMap,
+            results: opts.mergedResults,
+            runDir,
+            extraInstruction: opts.extraInstruction,
+          });
+
+          const agentOpts: Record<string, unknown> = {
+            project: payload.project,
+            title:
+              attempt === 1
+                ? `${payload.title} · ${opts.node.id}`
+                : `${payload.title} · ${opts.node.id} (#${attempt})`,
+            brief,
+            model: opts.model,
+            workspace: buildWorkspace(opts.node),
+            returns: opts.returnsSchema,
+            timeout: opts.node.timeout ?? "45 minutes",
+          };
+          if (opts.node.runtimeMode) agentOpts.runtimeMode = opts.node.runtimeMode;
+          if (opts.node.interactionMode) agentOpts.interactionMode = opts.node.interactionMode;
+
+          if (!enablePushUx) {
+            const out = yield* agent(stepName, agentOpts);
+            return { stepName, skipped: false, value: out.value as T };
+          }
+
+          const attemptOut = yield* agent.try(stepName, agentOpts);
+          if (attemptOut.outcome === "done") {
+            return { stepName, skipped: false, value: attemptOut.value as T };
+          }
+
+          const failWait = `${stepName}/fail-ask`;
+          yield* notifyEvent(`${stepName}/fail-notify`, {
+            level: "gate",
+            desktopTitle: `T3 Flow Failed · ${payload.title}`,
+            desktopBody: `Node ${opts.node.id} failed (attempt #${attempt}): ${attemptOut.reason}`,
+            statusLine: `FAILED \`${opts.node.id}\` (attempt #${attempt}): ${attemptOut.reason}`,
+            threadMessage: [
+              "[dynamic-flow event: node-failed]",
+              `Run: ${run.id} (${payload.title})`,
+              `Node: ${opts.node.id} (${opts.node.action}, attempt #${attempt})`,
+              `Reason: ${attemptOut.reason}`,
+              attemptOut.thread ? `Child thread: ${attemptOut.thread}` : "",
+              runDir ? `Artifacts dir: ${runDir}` : "",
+              "",
+              "Report this failure concisely to the user and ask them to pick: `retry`, `skip`, or `stop` (with optional guidance).",
+              `Once they reply, submit via: t3 workflow signal '{"choice":"<choice>","reason":"<optional guidance>"}' --run ${run.id} --wait ${failWait}`,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
+
+          const decision = yield* ask(failWait, {
+            kind: "failure",
+            title: `Node "${opts.node.id}" failed (attempt #${attempt}). Retry, skip, or stop?`,
+            choices: ["retry", "skip", "stop"],
+            data: {
+              nodeId: opts.node.id,
+              attempt,
+              reason: attemptOut.reason,
+              childThread: attemptOut.thread ?? null,
+            },
+            timeout: "2 days",
+          });
+
+          if (Option.isNone(decision) || decision.value.choice === "stop") {
+            return yield* stop(`Node ${opts.node.id} failed and stopped: ${attemptOut.reason}`);
+          }
+          if (decision.value.choice === "skip") {
+            return {
+              stepName,
+              skipped: true,
+              skipReason: decision.value.reason,
+              failReason: attemptOut.reason,
+              value: undefined as T,
+            };
+          }
+          retryGuidance = decision.value.reason;
+          attempt += 1;
+        }
+      });
+
     const runNode = (
       stepName: string,
-      node: {
-        id: string;
-        action: string;
-        lenses?: ReadonlyArray<string>;
-        task: string;
-        inputsFrom?: ReadonlyArray<string>;
-        preset?: string;
-        model?: ResolvedModel;
-        ultracode?: boolean;
-        workspace?: "root" | "worktree";
-        baseRef?: string;
-        startFromOrigin?: boolean;
-        runtimeMode?: "full-access" | "auto" | "auto-accept-edits" | "approval-required";
-        interactionMode?: "default" | "plan";
-        timeout?: string;
-      },
+      node: NodeInput,
       extraInputs?: Record<string, StoredResult>,
     ) =>
       Effect.gen(function* () {
         const model = resolveModel(node, lastImplementerInstanceId, payload.defaultUltracode);
         const mergedResults = extraInputs ? { ...results, ...extraInputs } : results;
-        const brief = buildBrief({
-          goal: payload.goal,
-          node: { ...node, ultracode: node.ultracode ?? payload.defaultUltracode },
-          skillsMap,
-          results: mergedResults,
+        const ran = yield* runAgentWithRecovery<{
+          status: "done" | "needs_changes" | "blocked";
+          summary: string;
+          artifacts?: ReadonlyArray<string>;
+        }>({
+          baseStepName: stepName,
+          node,
+          returnsSchema: NodeOutput,
+          mergedResults,
+          model,
         });
 
-        const agentOpts: Record<string, unknown> = {
-          project: payload.project,
-          title: `${payload.title} · ${node.id}`,
-          brief,
-          model,
-          workspace: buildWorkspace(node),
-          returns: NodeOutput,
-          timeout: node.timeout ?? "45 minutes",
-        };
-        if (node.runtimeMode) agentOpts.runtimeMode = node.runtimeMode;
-        if (node.interactionMode) agentOpts.interactionMode = node.interactionMode;
+        if (ran.skipped) {
+          return {
+            id: node.id,
+            action: node.action,
+            instanceId: model.instanceId,
+            value: {
+              status: "done" as const,
+              summary: ran.skipReason
+                ? `Skipped by user after failure (${ran.failReason}). Note: ${ran.skipReason}`
+                : `Skipped by user after failure (${ran.failReason}).`,
+            },
+          };
+        }
 
-        const out = yield* agent(stepName, agentOpts);
-        return { id: node.id, action: node.action, instanceId: model.instanceId, value: out.value };
+        const value = yield* maybeSpillNodeOutput(ran.stepName, ran.value);
+        return { id: node.id, action: node.action, instanceId: model.instanceId, value };
       });
 
     const runAgentsStage = (
@@ -382,22 +810,7 @@ export default workflow(
         id: string;
         mode?: "serial" | "parallel";
         concurrency?: number;
-        nodes: ReadonlyArray<{
-          id: string;
-          action: string;
-          lenses?: ReadonlyArray<string>;
-          task: string;
-          inputsFrom?: ReadonlyArray<string>;
-          preset?: string;
-          model?: ResolvedModel;
-          ultracode?: boolean;
-          workspace?: "root" | "worktree";
-          baseRef?: string;
-          startFromOrigin?: boolean;
-          runtimeMode?: "full-access" | "auto" | "auto-accept-edits" | "approval-required";
-          interactionMode?: "default" | "plan";
-          timeout?: string;
-        }>;
+        nodes: ReadonlyArray<NodeInput>;
       },
     ) =>
       Effect.gen(function* () {
@@ -420,12 +833,30 @@ export default workflow(
           if (blocked.length > 0) {
             return yield* stop(`Blocked in ${stage.id}: ${blocked.join(" | ")}`);
           }
+          yield* notifyEvent(`${prefix}/stage-notify`, {
+            level: "stage",
+            desktopTitle: `T3 Flow · ${payload.title}`,
+            desktopBody: `Stage "${stage.id}" completed (${outputs.map((o) => o.id).join(", ")}).`,
+            statusLine: `DONE stage \`${stage.id}\` (${outputs.map((o) => `${o.id}:${o.value.status}`).join(", ")})`,
+            threadMessage: [
+              "[dynamic-flow event: stage-done]",
+              `Run: ${run.id} (${payload.title})`,
+              `Stage: ${stage.id} (${outputs.map((o) => `${o.id}=${o.value.status}`).join(", ")})`,
+              runDir ? `Status log: ${join(runDir, "status.md")}` : "",
+              "",
+              "Relay a concise 2-4 line progress update to the user. Do not run tools or start extra work.",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
           return;
         }
 
+        const completedIds: Array<string> = [];
         for (const node of stage.nodes) {
           const out = yield* runNode(`${prefix}/${node.id}`, node);
           results[out.id] = out.value;
+          completedIds.push(`${out.id}:${out.value.status}`);
           if (out.action === "implement" || out.action === "debug") {
             lastImplementerInstanceId = out.instanceId;
           }
@@ -433,6 +864,22 @@ export default workflow(
             return yield* stop(`Blocked at ${node.id}: ${out.value.summary}`);
           }
         }
+        yield* notifyEvent(`${prefix}/stage-notify`, {
+          level: "stage",
+          desktopTitle: `T3 Flow · ${payload.title}`,
+          desktopBody: `Stage "${stage.id}" completed (${stage.nodes.map((n) => n.id).join(", ")}).`,
+          statusLine: `DONE stage \`${stage.id}\` (${completedIds.join(", ")})`,
+          threadMessage: [
+            "[dynamic-flow event: stage-done]",
+            `Run: ${run.id} (${payload.title})`,
+            `Stage: ${stage.id} (${completedIds.join(", ")})`,
+            runDir ? `Status log: ${join(runDir, "status.md")}` : "",
+            "",
+            "Relay a concise 2-4 line progress update to the user. Do not run tools or start extra work.",
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        });
       });
 
     for (let si = 0; si < payload.stages.length; si++) {
@@ -452,11 +899,37 @@ export default workflow(
       }
 
       if (stage.kind === "ask") {
-        const data = Object.fromEntries(selectInputs(results, stage.inputsFrom));
-        const choices = stage.choices && stage.choices.length > 0 ? [...stage.choices] : ["continue", "stop"];
-        const answer = yield* ask(`${prefix}/ask-${stage.id}`, {
+        const prior = selectInputs(results, stage.inputsFrom);
+        const data = Object.fromEntries(prior);
+        const choices =
+          stage.choices && stage.choices.length > 0 ? [...stage.choices] : ["continue", "stop"];
+        const waitName = `${prefix}/ask-${stage.id}`;
+        const askTitle = stage.title ?? `Approve stage ${stage.id}?`;
+        const artifactPaths = prior.flatMap(([, r]) => r.artifacts ?? []);
+
+        yield* notifyEvent(`${prefix}/ask-notify-${stage.id}`, {
+          level: "gate",
+          desktopTitle: `T3 Flow Needs You · ${payload.title}`,
+          desktopBody: `${askTitle} (${choices.join(" / ")})`,
+          statusLine: `WAITING gate \`${stage.id}\`: ${askTitle}`,
+          threadMessage: [
+            "[dynamic-flow event: gate]",
+            `Run: ${run.id} (${payload.title})`,
+            `Gate: ${stage.id} — ${askTitle}`,
+            `Choices: ${choices.join(", ")}`,
+            artifactPaths.length > 0 ? `Artifacts: ${artifactPaths.join(", ")}` : "",
+            runDir ? `Run dir: ${runDir}` : "",
+            "",
+            "Summarize the relevant prior outputs/artifacts concisely and ask the user to choose one of the choices above (with optional note).",
+            `When they reply, submit via: t3 workflow signal '{"choice":"<choice>","reason":"<optional note>"}' --run ${run.id} --wait ${waitName}`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        });
+
+        const answer = yield* ask(waitName, {
           kind: "gate",
-          title: stage.title ?? `Approve stage ${stage.id}?`,
+          title: askTitle,
           choices,
           data,
           timeout: stage.timeout ?? "2 days",
@@ -479,44 +952,75 @@ export default workflow(
         }
         const planner = stage.planner;
         const model = resolveModel(planner, lastImplementerInstanceId, payload.defaultUltracode);
-        const brief = buildBrief({
-          goal: payload.goal,
-          node: { ...planner, ultracode: planner.ultracode ?? payload.defaultUltracode },
-          skillsMap,
-          results,
-          extraInstruction: [
-            "Return structured JSON matching ExpandOutput:",
-            '- status: "done" | "blocked"',
-            "- summary: synthesis of decisions, trade-offs, and chosen direction",
-            '- nextStages: ordered array of stages to execute next. Each stage has { id, mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, ultracode?, workspace?: "root" | "worktree", timeout? }] }.',
-            'Use workspace: "worktree" for parallel code-editing nodes. Leave ultracode omitted/false unless specifically requested. Keep node ids unique.',
-          ].join("\n"),
+        const expandExtra = [
+          "Return structured JSON matching ExpandOutput:",
+          '- status: "done" | "blocked"',
+          `- summary: concise synthesis of decisions, trade-offs, and chosen direction (keep <= ${INLINE_SUMMARY_CAP} characters)`,
+          runDir
+            ? `- If your synthesis is long, write the full plan to \`${join(runDir, `${sanitizeSegment(planner.id)}.md`)}\` and reference that path in \`summary\` and downstream node tasks.`
+            : "- If your synthesis is long, write the full plan to a file and reference that path instead of pasting it verbatim.",
+          '- nextStages: ordered array of stages to execute next. Each stage has { id, mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, ultracode?, workspace?: "root" | "worktree", timeout? }] }.',
+          'Use workspace: "worktree" for parallel code-editing nodes. Leave ultracode omitted/false unless specifically requested. Keep node ids unique.',
+        ].join("\n");
+
+        const planStepName = `${prefix}/expand-plan-${stage.id}`;
+        const plannedRun = yield* runAgentWithRecovery<{
+          status: "done" | "blocked";
+          summary: string;
+          nextStages: ReadonlyArray<{
+            id: string;
+            mode?: "serial" | "parallel";
+            concurrency?: number;
+            nodes: ReadonlyArray<NodeInput>;
+          }>;
+        }>({
+          baseStepName: planStepName,
+          node: planner,
+          returnsSchema: ExpandOutput,
+          mergedResults: results,
+          extraInstruction: expandExtra,
+          model,
         });
 
-        const plannerOpts: Record<string, unknown> = {
-          project: payload.project,
-          title: `${payload.title} · ${planner.id}`,
-          brief,
-          model,
-          workspace: buildWorkspace(planner),
-          returns: ExpandOutput,
-          timeout: planner.timeout ?? "45 minutes",
-        };
-        if (planner.runtimeMode) plannerOpts.runtimeMode = planner.runtimeMode;
-        if (planner.interactionMode) plannerOpts.interactionMode = planner.interactionMode;
-
-        const planned = yield* agent(`${prefix}/expand-plan-${stage.id}`, plannerOpts);
-
-        results[planner.id] = {
-          status: planned.value.status,
-          summary: planned.value.summary,
-        };
-        if (planned.value.status === "blocked") {
-          return yield* stop(`Blocked at expand ${stage.id}: ${planned.value.summary}`);
+        if (plannedRun.skipped) {
+          results[planner.id] = {
+            status: "done",
+            summary: `Expand stage ${stage.id} skipped by user.`,
+          };
+          continue;
         }
 
-        let nextStages = planned.value.nextStages;
+        const plannedValue = plannedRun.value;
+        const storedPlan = yield* maybeSpillNodeOutput(plannedRun.stepName, {
+          status: plannedValue.status,
+          summary: plannedValue.summary,
+        });
+
+        results[planner.id] = storedPlan;
+        if (plannedValue.status === "blocked") {
+          return yield* stop(`Blocked at expand ${stage.id}: ${storedPlan.summary}`);
+        }
+
+        let nextStages = plannedValue.nextStages;
         if (stage.confirm !== false && nextStages.length > 0) {
+          const planDocPath =
+            enablePushUx && runDir
+              ? yield* step(
+                  `${prefix}/expand-write-plan-${stage.id}`,
+                  { returns: Schema.String },
+                  Effect.gen(function* () {
+                    return writeExpandedPlanDoc(
+                      runDir,
+                      stage.id,
+                      storedPlan.summary,
+                      storedPlan.artifacts,
+                      nextStages,
+                      payload.defaultUltracode,
+                    );
+                  }),
+                )
+              : undefined;
+
           const preview = nextStages.map((es) => ({
             id: es.id,
             mode: es.mode ?? "serial",
@@ -527,13 +1031,45 @@ export default workflow(
               preset: n.preset ?? "default",
               ultracode: n.ultracode ?? payload.defaultUltracode ?? false,
               workspace: n.workspace ?? "root",
+              runtimeMode: n.runtimeMode ?? "default",
+              timeout: n.timeout ?? "45 minutes",
             })),
           }));
-          const answer = yield* ask(`${prefix}/expand-ask-${stage.id}`, {
+
+          const waitName = `${prefix}/expand-ask-${stage.id}`;
+          const askTitle =
+            stage.askTitle ?? `Approve ${nextStages.length} planned stage(s) for ${stage.id}?`;
+
+          yield* notifyEvent(`${prefix}/expand-notify-${stage.id}`, {
+            level: "gate",
+            desktopTitle: `T3 Flow Approval · ${payload.title}`,
+            desktopBody: `${askTitle} (approve / approve-ultracode / stop)`,
+            statusLine: `WAITING expand approval \`${stage.id}\` (${nextStages.length} stage(s))`,
+            threadMessage: [
+              "[dynamic-flow event: expand-approval]",
+              `Run: ${run.id} (${payload.title})`,
+              `Stage: ${stage.id} — ${askTitle}`,
+              planDocPath ? `Full plan file (read this to avoid truncation): ${planDocPath}` : "",
+              storedPlan.artifacts?.length ? `Artifacts: ${storedPlan.artifacts.join(", ")}` : "",
+              "Choices: approve, approve-ultracode, stop",
+              "",
+              "Read the full plan file above, present the key synthesis and ALL planned stages/nodes clearly to the user, and ask them to pick: `approve`, `approve-ultracode`, or `stop` (with optional note).",
+              `When they reply, submit via: t3 workflow signal '{"choice":"<choice>","reason":"<optional note>"}' --run ${run.id} --wait ${waitName}`,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
+
+          const answer = yield* ask(waitName, {
             kind: "expand",
-            title: stage.askTitle ?? `Approve ${nextStages.length} planned stage(s) for ${stage.id}?`,
+            title: askTitle,
             choices: ["approve", "approve-ultracode", "stop"],
-            data: { summary: planned.value.summary, nextStages: preview },
+            data: {
+              summary: storedPlan.summary,
+              ...(planDocPath ? { planFile: planDocPath } : {}),
+              ...(storedPlan.artifacts?.length ? { artifacts: storedPlan.artifacts } : {}),
+              nextStages: preview,
+            },
             timeout: stage.timeout ?? "2 days",
           });
           if (
@@ -550,8 +1086,8 @@ export default workflow(
           }
           if (answer.value.reason) {
             results[planner.id] = {
-              status: planned.value.status,
-              summary: `${planned.value.summary}\n\nUser approval note: ${answer.value.reason}`,
+              ...storedPlan,
+              summary: `${storedPlan.summary}\n\nUser approval note: ${answer.value.reason}`,
             };
           }
         }
@@ -599,14 +1135,56 @@ export default workflow(
             lastImplementerInstanceId = fixed.instanceId;
           }
           if (fixed.value.status === "blocked") {
-            return yield* stop(`Loop fix blocked at ${stage.id} round ${round}: ${fixed.value.summary}`);
+            return yield* stop(
+              `Loop fix blocked at ${stage.id} round ${round}: ${fixed.value.summary}`,
+            );
           }
         }
 
-        if (!passed) {
-          const answer = yield* ask(`${prefix}/loop-ask-${stage.id}`, {
+        if (passed) {
+          yield* notifyEvent(`${prefix}/loop-done-notify`, {
+            level: "stage",
+            desktopTitle: `T3 Flow · ${payload.title}`,
+            desktopBody: `Loop "${stage.id}" checks passed.`,
+            statusLine: `DONE loop \`${stage.id}\` (checks passed)`,
+            threadMessage: [
+              "[dynamic-flow event: stage-done]",
+              `Run: ${run.id} (${payload.title})`,
+              `Stage: ${stage.id} (all checks passed)`,
+              runDir ? `Status log: ${join(runDir, "status.md")}` : "",
+              "",
+              "Relay a concise 2-3 line progress update to the user. Do not run tools or start extra work.",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
+        } else {
+          const waitName = `${prefix}/loop-ask-${stage.id}`;
+          const askTitle = `Checks in ${stage.id} still failing after ${maxRounds} round(s). Continue anyway?`;
+          const checkArtifacts = checks.flatMap((c) => results[c.id]?.artifacts ?? []);
+
+          yield* notifyEvent(`${prefix}/loop-fail-notify`, {
+            level: "gate",
+            desktopTitle: `T3 Flow Needs You · ${payload.title}`,
+            desktopBody: askTitle,
+            statusLine: `WAITING loop \`${stage.id}\` still failing after ${maxRounds} round(s)`,
+            threadMessage: [
+              "[dynamic-flow event: gate]",
+              `Run: ${run.id} (${payload.title})`,
+              `Loop: ${stage.id} — ${askTitle}`,
+              "Choices: continue, stop",
+              checkArtifacts.length > 0 ? `Artifacts: ${checkArtifacts.join(", ")}` : "",
+              "",
+              "Summarize the remaining failing check findings and ask the user whether to `continue` or `stop`.",
+              `When they reply, submit via: t3 workflow signal '{"choice":"<choice>","reason":"<optional note>"}' --run ${run.id} --wait ${waitName}`,
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          });
+
+          const answer = yield* ask(waitName, {
             kind: "loop",
-            title: `Checks in ${stage.id} still failing after ${maxRounds} round(s). Continue anyway?`,
+            title: askTitle,
             choices: ["continue", "stop"],
             data: Object.fromEntries(checks.map((c) => [c.id, results[c.id]])),
             timeout: stage.timeout ?? "2 days",
@@ -618,6 +1196,69 @@ export default workflow(
       }
     }
 
-    return { goal: payload.goal, results };
-  }),
+    return runDir ? { goal: payload.goal, runDir, results } : { goal: payload.goal, results };
+  });
+}
+
+const ASKS_V1_V2 = {
+  gate: "Workflow gate",
+  expand: "Approve dynamic stages",
+  loop: "Loop resolution",
+};
+
+const ASKS_V3 = {
+  ...ASKS_V1_V2,
+  failure: "Failed node recovery",
+};
+
+// Keep v1 and v2 registered so in-flight runs finish cleanly alongside v3.
+workflow(
+  "dynamic-flow",
+  { version: 1, payload: FlowPayloadV1, asks: ASKS_V1_V2 },
+  makeDynamicFlowBody("v1"),
+);
+
+workflow(
+  "dynamic-flow",
+  { version: 2, payload: FlowPayloadV2, asks: ASKS_V1_V2 },
+  makeDynamicFlowBody("v2"),
+);
+
+export default workflow(
+  "dynamic-flow",
+  {
+    version: 3,
+    payload: FlowPayloadV3,
+    asks: ASKS_V3,
+    onEnd: (payload: PayloadInput, end: { id: string; outcome: string; reason?: string }) =>
+      Effect.gen(function* () {
+        const notifyMode = payload.notifyMode ?? "gates";
+        const desktopNotify = payload.desktopNotify !== false;
+        const runDir = resolveRunDirPath(end.id, payload.artifactsDir);
+        const statusFile = join(runDir, "status.md");
+        const detail = end.reason ? `${end.outcome}: ${end.reason}` : end.outcome;
+
+        appendStatusLine(runDir, `END (${detail})`);
+        if (desktopNotify) {
+          sendDesktopNotification(`T3 Flow ${end.outcome} · ${payload.title}`, detail);
+        }
+        if (payload.notifyThreadId && notifyMode !== "off") {
+          sendThreadMessage(
+            payload.notifyThreadId,
+            [
+              "[dynamic-flow event: run-ended]",
+              `Run: ${end.id} (${payload.title})`,
+              `Outcome: ${detail}`,
+              `Artifacts dir: ${runDir}`,
+              existsSync(statusFile) ? `Status log: ${statusFile}` : "",
+              "",
+              "Summarize the final workflow outcome and key artifacts concisely for the user (inspect status log or `t3 workflow show` if needed).",
+            ]
+              .filter(Boolean)
+              .join("\n"),
+          );
+        }
+      }),
+  },
+  makeDynamicFlowBody("v3"),
 );
