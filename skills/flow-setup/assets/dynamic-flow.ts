@@ -301,6 +301,31 @@ async function sendThreadMessage(
   }
 }
 
+function formatThreadRef(thread: unknown): string | null {
+  if (!thread) return null;
+  if (typeof thread === "string") return thread;
+  if (typeof thread === "object") {
+    const rec = thread as Record<string, unknown>;
+    const id =
+      typeof rec.threadId === "string"
+        ? rec.threadId
+        : typeof rec.id === "string"
+          ? rec.id
+          : null;
+    if (id) {
+      return typeof rec.environmentId === "string" && rec.environmentId
+        ? `${id} (env: ${rec.environmentId})`
+        : id;
+    }
+    try {
+      return JSON.stringify(thread);
+    } catch {
+      return null;
+    }
+  }
+  return String(thread);
+}
+
 function appendStatusLine(runDir: string, line: string): void {
   try {
     mkdirSync(runDir, { recursive: true });
@@ -781,6 +806,7 @@ export default workflow(
           }
 
           const failWait = `${stepName}/fail-ask`;
+          const childThreadRef = formatThreadRef(attemptOut.thread);
           yield* notifyEvent(`${stepName}/fail-notify`, {
             level: "gate",
             desktopTitle: `T3 Flow Failed · ${payload.title}`,
@@ -791,7 +817,7 @@ export default workflow(
               `Run: ${run.id} (${payload.title})`,
               `Node: ${opts.node.id} (${opts.node.action}, attempt #${attempt})`,
               `Reason: ${attemptOut.reason}`,
-              attemptOut.thread ? `Child thread: ${attemptOut.thread}` : "",
+              childThreadRef ? `Child thread: ${childThreadRef}` : "",
               `Artifacts dir: ${runDir}`,
               "",
               "Report this failure concisely to the user and ask them to pick: `retry`, `skip`, or `stop` (with optional guidance).",
@@ -809,7 +835,7 @@ export default workflow(
               nodeId: opts.node.id,
               attempt,
               reason: attemptOut.reason,
-              childThread: attemptOut.thread ?? null,
+              childThread: childThreadRef,
             },
             timeout: "2 days",
           });
