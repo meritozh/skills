@@ -24,7 +24,7 @@ const ActionName = Schema.Literals([
   "write",
 ]);
 
-const PresetName = Schema.Literals(["opus", "sonnet", "astra", "carbon", "neon"]);
+const EffortLevel = Schema.Literals(["low", "medium", "high", "xhigh", "max", "ultra"]);
 
 const NotifyMode = Schema.Literals(["gates", "stages", "off"]);
 
@@ -39,13 +39,35 @@ const ModelSpec = Schema.Struct({
   options: Schema.optional(Schema.Array(ModelOptionSpec)),
 });
 
+const PresetSpec = Schema.Struct({
+  instanceId: Schema.String,
+  model: Schema.String,
+  defaultEffort: Schema.optional(EffortLevel),
+  options: Schema.optional(Schema.Array(ModelOptionSpec)),
+});
+
+const FallbackRouteSpec = Schema.Struct({
+  preset: Schema.optional(Schema.String),
+  model: Schema.optional(ModelSpec),
+  effort: Schema.optional(EffortLevel),
+});
+
+const RoleRouteSpec = Schema.Struct({
+  preset: Schema.optional(Schema.String),
+  model: Schema.optional(ModelSpec),
+  effort: Schema.optional(EffortLevel),
+  crossProviderFallback: Schema.optional(FallbackRouteSpec),
+});
+
 const NodeSpec = Schema.Struct({
   id: Schema.String,
   action: ActionName,
+  role: Schema.optional(Schema.String),
   lenses: Schema.optional(Schema.Array(Schema.String)),
   task: Schema.String,
   inputsFrom: Schema.optional(Schema.Array(Schema.String)),
-  preset: Schema.optional(PresetName),
+  preset: Schema.optional(Schema.String),
+  effort: Schema.optional(EffortLevel),
   model: Schema.optional(ModelSpec),
   ultracode: Schema.optional(Schema.Boolean),
   workspace: Schema.optional(Schema.Literals(["root", "worktree"])),
@@ -115,6 +137,10 @@ const FlowPayload = Schema.Struct({
   tags: Schema.optional(Schema.Array(Schema.String)),
   skillsDir: Schema.optional(Schema.String),
   artifactsDir: Schema.optional(Schema.String),
+  modelsConfigPath: Schema.optional(Schema.String),
+  profile: Schema.optional(Schema.String),
+  presets: Schema.optional(Schema.Record(Schema.String, PresetSpec)),
+  roleDefaults: Schema.optional(Schema.Record(Schema.String, RoleRouteSpec)),
   defaultUltracode: Schema.optional(Schema.Boolean),
   notifyThreadId: Schema.optional(Schema.String),
   notifyMode: Schema.optional(NotifyMode),
@@ -134,54 +160,274 @@ const ExpandOutput = Schema.Struct({
   nextStages: Schema.Array(ExpandedStageSpec),
 });
 
+type EffortName = "low" | "medium" | "high" | "xhigh" | "max" | "ultra";
+
 type ResolvedModel = {
   instanceId: string;
   model: string;
   options?: Array<{ id: string; value: string | boolean }>;
 };
 
-const MODEL_PRESETS: Record<string, ResolvedModel> = {
-  opus: {
-    instanceId: "claudeAgent",
-    model: "claude-opus-5-5",
-    options: [{ id: "effort", value: "high" }],
+type PresetEntry = {
+  instanceId: string;
+  model: string;
+  defaultEffort?: EffortName;
+  options?: ReadonlyArray<{ id: string; value: string | boolean }>;
+};
+
+type RouteEntry = {
+  preset?: string;
+  model?: ResolvedModel;
+  effort?: EffortName;
+  crossProviderFallback?: {
+    preset?: string;
+    model?: ResolvedModel;
+    effort?: EffortName;
+  };
+};
+
+type ProfileEntry = {
+  description?: string;
+  roles: Record<string, RouteEntry>;
+  actions?: Record<string, RouteEntry>;
+  council?: ReadonlyArray<string>;
+};
+
+type FlowModelsConfig = {
+  version: number;
+  defaultProfile: string;
+  presets: Record<string, PresetEntry>;
+  actionToRole: Record<string, string>;
+  profiles: Record<string, ProfileEntry>;
+};
+
+const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
+  version: 1,
+  defaultProfile: "multi",
+  presets: {
+    opus: { instanceId: "claudeAgent", model: "claude-opus-5-6", defaultEffort: "high" },
+    sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-6", defaultEffort: "medium" },
+    fable: { instanceId: "claudeAgent", model: "claude-fable-5-2", defaultEffort: "high" },
+    haiku: { instanceId: "claudeAgent", model: "claude-haiku-5-5", defaultEffort: "low" },
+    astra: { instanceId: "codex", model: "gpt-6.3-astra", defaultEffort: "medium" },
+    sol: { instanceId: "codex", model: "gpt-6.2-sol", defaultEffort: "medium" },
+    luna: { instanceId: "codex", model: "gpt-6-luna", defaultEffort: "low" },
+    neon: { instanceId: "antigravity", model: "gemini-4-neon", defaultEffort: "high" },
+    helium: { instanceId: "antigravity", model: "gemini-helium", defaultEffort: "medium" },
+    carbon: { instanceId: "antigravity", model: "gemini-4-carbon", defaultEffort: "high" },
+    hydrogen: { instanceId: "antigravity", model: "gemini-4-hydrogen", defaultEffort: "medium" },
   },
-  sonnet: {
-    instanceId: "claudeAgent",
-    model: "claude-sonnet-5-5",
-    options: [{ id: "effort", value: "medium" }],
+  actionToRole: {
+    explore: "explorer",
+    implement: "worker",
+    verify: "verifier",
+    write: "verifier",
+    plan: "planner",
+    design: "planner",
+    review: "reviewer",
+    debug: "reviewer",
   },
-  astra: {
-    instanceId: "codex",
-    model: "gpt-6.3-astra",
-    options: [{ id: "reasoningEffort", value: "high" }],
-  },
-  carbon: {
-    instanceId: "antigravity",
-    model: "gemini-4-carbon",
-    options: [{ id: "thought_level", value: "high" }],
-  },
-  neon: {
-    instanceId: "antigravity",
-    model: "gemini-4-neon",
-    options: [{ id: "thought_level", value: "high" }],
+  profiles: {
+    multi: {
+      roles: {
+        explorer: { preset: "helium", effort: "low" },
+        worker: { preset: "astra", effort: "medium" },
+        verifier: { preset: "sonnet", effort: "medium" },
+        planner: { preset: "opus", effort: "high" },
+        reviewer: {
+          preset: "opus",
+          effort: "high",
+          crossProviderFallback: { preset: "astra", effort: "high" },
+        },
+        migrator: { preset: "astra", effort: "xhigh" },
+        "hard-case": { preset: "opus", effort: "max" },
+      },
+      actions: {
+        design: { preset: "neon", effort: "high" },
+        debug: { preset: "astra", effort: "high" },
+      },
+      council: ["opus", "astra", "neon"],
+    },
+    claude: {
+      roles: {
+        explorer: { preset: "opus", effort: "low" },
+        worker: { preset: "opus", effort: "medium" },
+        verifier: { preset: "opus", effort: "medium" },
+        planner: { preset: "opus", effort: "high" },
+        reviewer: { preset: "opus", effort: "high" },
+        migrator: { preset: "opus", effort: "xhigh" },
+        "hard-case": { preset: "opus", effort: "max" },
+      },
+      council: ["opus", "sonnet", "fable"],
+    },
+    codex: {
+      roles: {
+        explorer: { preset: "astra", effort: "low" },
+        worker: { preset: "astra", effort: "medium" },
+        verifier: { preset: "astra", effort: "medium" },
+        planner: { preset: "astra", effort: "high" },
+        reviewer: { preset: "astra", effort: "high" },
+        migrator: { preset: "astra", effort: "xhigh" },
+        "hard-case": { preset: "astra", effort: "max" },
+      },
+      council: ["astra", "sol", "astra"],
+    },
+    antigravity: {
+      roles: {
+        explorer: { preset: "helium", effort: "low" },
+        worker: { preset: "helium", effort: "medium" },
+        verifier: { preset: "helium", effort: "medium" },
+        planner: { preset: "neon", effort: "high" },
+        reviewer: { preset: "neon", effort: "high" },
+        migrator: { preset: "neon", effort: "xhigh" },
+        "hard-case": { preset: "neon", effort: "xhigh" },
+      },
+      council: ["neon", "carbon", "helium"],
+    },
+    budget: {
+      roles: {
+        explorer: { preset: "helium", effort: "low" },
+        worker: { preset: "sol", effort: "medium" },
+        verifier: { preset: "haiku", effort: "medium" },
+        planner: { preset: "sonnet", effort: "high" },
+        reviewer: {
+          preset: "sonnet",
+          effort: "high",
+          crossProviderFallback: { preset: "sol", effort: "high" },
+        },
+        migrator: { preset: "astra", effort: "high" },
+        "hard-case": { preset: "opus", effort: "high" },
+      },
+      council: ["sonnet", "sol", "helium"],
+    },
   },
 };
 
-const ROLE_DEFAULTS: Record<string, ResolvedModel> = {
-  explore: {
-    instanceId: "antigravity",
-    model: "gemini-4-neon",
-    options: [{ id: "thought_level", value: "medium" }],
-  },
-  design: MODEL_PRESETS.neon,
-  plan: MODEL_PRESETS.opus,
-  implement: MODEL_PRESETS.astra,
-  debug: MODEL_PRESETS.astra,
-  verify: MODEL_PRESETS.sonnet,
-  review: MODEL_PRESETS.opus,
-  write: MODEL_PRESETS.sonnet,
-};
+function mergeFlowModelsConfig(
+  base: FlowModelsConfig,
+  override: Partial<FlowModelsConfig>,
+): FlowModelsConfig {
+  const mergedProfiles: Record<string, ProfileEntry> = {};
+  for (const [name, prof] of Object.entries(base.profiles)) {
+    mergedProfiles[name] = {
+      ...(prof.description ? { description: prof.description } : {}),
+      roles: { ...prof.roles },
+      ...(prof.actions ? { actions: { ...prof.actions } } : {}),
+      ...(prof.council ? { council: [...prof.council] } : {}),
+    };
+  }
+  if (override.profiles) {
+    for (const [name, prof] of Object.entries(override.profiles)) {
+      const existing = mergedProfiles[name];
+      mergedProfiles[name] = {
+        ...(existing?.description ? { description: existing.description } : {}),
+        ...(prof.description ? { description: prof.description } : {}),
+        roles: { ...(existing?.roles ?? {}), ...(prof.roles ?? {}) },
+        ...(existing?.actions || prof.actions
+          ? { actions: { ...(existing?.actions ?? {}), ...(prof.actions ?? {}) } }
+          : {}),
+        ...(prof.council
+          ? { council: [...prof.council] }
+          : existing?.council
+            ? { council: [...existing.council] }
+            : {}),
+      };
+    }
+  }
+  return {
+    version: override.version ?? base.version,
+    defaultProfile: override.defaultProfile ?? base.defaultProfile,
+    presets: { ...base.presets, ...(override.presets ?? {}) },
+    actionToRole: { ...base.actionToRole, ...(override.actionToRole ?? {}) },
+    profiles: mergedProfiles,
+  };
+}
+
+function tryReadJsonConfig(filePath: string): Partial<FlowModelsConfig> | null {
+  if (!existsSync(filePath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(filePath, "utf8"));
+    if (parsed && typeof parsed === "object") {
+      return parsed as Partial<FlowModelsConfig>;
+    }
+  } catch {
+    // Ignore malformed optional config file; fall back safely.
+  }
+  return null;
+}
+
+function loadFlowModelsConfig(opts: {
+  project: string;
+  modelsConfigPath?: string;
+  profile?: string;
+  presets?: Record<string, PresetEntry>;
+  roleDefaults?: Record<string, RouteEntry>;
+}): { config: FlowModelsConfig; activeProfile: string } {
+  let config = mergeFlowModelsConfig(BUILTIN_FLOW_MODELS, {});
+
+  const globalPath = opts.modelsConfigPath || join(homedir(), ".t3", "flow-models.json");
+  const globalCfg = tryReadJsonConfig(globalPath);
+  if (globalCfg) config = mergeFlowModelsConfig(config, globalCfg);
+
+  const projectCfg = tryReadJsonConfig(join(opts.project, ".t3", "flow-models.json"));
+  if (projectCfg) config = mergeFlowModelsConfig(config, projectCfg);
+
+  if (opts.presets) {
+    config = mergeFlowModelsConfig(config, { presets: opts.presets });
+  }
+
+  const activeProfile =
+    opts.profile && config.profiles[opts.profile]
+      ? opts.profile
+      : config.profiles[config.defaultProfile]
+        ? config.defaultProfile
+        : "multi";
+
+  if (opts.roleDefaults) {
+    const currentProf = config.profiles[activeProfile] ?? { roles: {} };
+    config = mergeFlowModelsConfig(config, {
+      profiles: {
+        [activeProfile]: {
+          ...currentProf,
+          roles: { ...currentProf.roles, ...opts.roleDefaults },
+        },
+      },
+    });
+  }
+
+  return { config, activeProfile };
+}
+
+function buildEffortOption(
+  instanceId: string,
+  modelId: string,
+  effort?: EffortName,
+): { id: string; value: string } | null {
+  if (!effort) return null;
+  if (instanceId === "claudeAgent") {
+    const value = effort === "ultra" ? "max" : effort;
+    return { id: "effort", value };
+  }
+  if (instanceId === "codex") {
+    const value = modelId === "gpt-6-luna" && effort === "ultra" ? "max" : effort;
+    return { id: "reasoningEffort", value };
+  }
+  if (instanceId === "antigravity") {
+    if (modelId.startsWith("gemini-pro-orchestrator")) return null;
+    if (modelId.includes("carbon") || modelId.startsWith("claude-")) {
+      const value =
+        effort === "xhigh" || effort === "max" || effort === "ultra" ? "high" : effort;
+      return { id: "thought_level", value };
+    }
+    const value = effort === "max" || effort === "ultra" ? "xhigh" : effort;
+    return { id: "thought_level", value };
+  }
+  return { id: "effort", value: effort === "ultra" ? "max" : effort };
+}
+
+function isEffortOptionId(id: string): boolean {
+  return id === "effort" || id === "reasoningEffort" || id === "thought_level";
+}
 
 function sanitizeSegment(raw: string): string {
   return raw.replace(/[^a-zA-Z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "item";
@@ -399,13 +645,15 @@ function spillSummaryToDisk(
 
 function formatNodePlanLines(n: NodeInput, defaultUltracode?: boolean): Array<string> {
   const lenses = n.lenses?.length ? ` +${n.lenses.join(", +")}` : "";
-  const preset = n.preset ?? (n.model ? `${n.model.instanceId}/${n.model.model}` : "default");
+  const roleTag = n.role ? ` | role: \`${n.role}\`` : "";
+  const preset = n.preset ?? (n.model ? `${n.model.instanceId}/${n.model.model}` : "profile-default");
+  const effortTag = n.effort ? ` | effort: \`${n.effort}\`` : "";
   const ultra = n.ultracode ?? defaultUltracode ?? false;
   const ws = n.workspace ?? "root";
   const timeout = n.timeout ?? "45 minutes";
   const rt = n.runtimeMode ?? "default";
   return [
-    `- **\`${n.id}\`** (\`${n.action}\`${lenses}) | model: \`${preset}\` | ultracode: \`${ultra}\` | workspace: \`${ws}\` | runtimeMode: \`${rt}\` | timeout: \`${timeout}\``,
+    `- **\`${n.id}\`** (\`${n.action}\`${lenses})${roleTag} | model: \`${preset}\`${effortTag} | ultracode: \`${ultra}\` | workspace: \`${ws}\` | runtimeMode: \`${rt}\` | timeout: \`${timeout}\``,
     `  - Task: ${n.task.replace(/\s+/g, " ").trim()}`,
   ];
 }
@@ -431,8 +679,10 @@ function summarizeStagePreview(st: StageInput, defaultUltracode?: boolean): Reco
   const fmtNode = (n: NodeInput) => ({
     id: n.id,
     action: n.action,
+    ...(n.role ? { role: n.role } : {}),
     lenses: n.lenses ?? [],
-    preset: n.preset ?? "default",
+    preset: n.preset ?? "profile-default",
+    ...(n.effort ? { effort: n.effort } : {}),
     ultracode: n.ultracode ?? defaultUltracode ?? false,
     workspace: n.workspace ?? "root",
     runtimeMode: n.runtimeMode ?? "default",
@@ -540,28 +790,110 @@ function writeExpandedPlanDoc(
   return filePath;
 }
 
+function resolvePresetOrShorthand(
+  presetKey: string,
+  config: FlowModelsConfig,
+): PresetEntry | null {
+  if (config.presets[presetKey]) return config.presets[presetKey];
+  const slashIdx = presetKey.indexOf("/");
+  if (slashIdx > 0 && slashIdx < presetKey.length - 1) {
+    return {
+      instanceId: presetKey.slice(0, slashIdx),
+      model: presetKey.slice(slashIdx + 1),
+    };
+  }
+  return null;
+}
+
+function resolveRouteToBase(
+  route: { preset?: string; model?: ResolvedModel; effort?: EffortName } | undefined,
+  config: FlowModelsConfig,
+): { base: ResolvedModel; routeEffort?: EffortName } | null {
+  if (!route) return null;
+  if (route.model) {
+    return { base: route.model, routeEffort: route.effort };
+  }
+  if (route.preset) {
+    const preset = resolvePresetOrShorthand(route.preset, config);
+    if (preset) {
+      return {
+        base: {
+          instanceId: preset.instanceId,
+          model: preset.model,
+          ...(preset.options ? { options: preset.options.map((o) => ({ ...o })) } : {}),
+        },
+        routeEffort: route.effort ?? preset.defaultEffort,
+      };
+    }
+  }
+  return null;
+}
+
+function resolveEffectiveRole(node: { action: string; role?: string }, config: FlowModelsConfig): string {
+  return node.role ?? config.actionToRole[node.action] ?? "worker";
+}
+
 function resolveModel(
   node: {
     action: string;
+    role?: string;
     preset?: string;
+    effort?: EffortName;
     model?: ResolvedModel;
     ultracode?: boolean;
   },
+  modelsState: { config: FlowModelsConfig; activeProfile: string },
   lastImplementerInstanceId?: string,
   defaultUltracode?: boolean,
 ): ResolvedModel {
-  let base: ResolvedModel;
+  const { config, activeProfile } = modelsState;
+  const prof = config.profiles[activeProfile] ?? config.profiles.multi ?? BUILTIN_FLOW_MODELS.profiles.multi;
+  const effectiveRole = resolveEffectiveRole(node, config);
+
+  let base: ResolvedModel | null = null;
+  let desiredEffort: EffortName | undefined = node.effort;
+
   if (node.model) {
     base = node.model;
-  } else if (node.preset && MODEL_PRESETS[node.preset]) {
-    base = MODEL_PRESETS[node.preset];
-  } else {
-    const roleDefault = ROLE_DEFAULTS[node.action] ?? MODEL_PRESETS.sonnet;
-    // Keep review cross-provider from the implementer for genuine fresh eyes.
-    if (node.action === "review" && lastImplementerInstanceId === roleDefault.instanceId) {
-      base = roleDefault.instanceId === "claudeAgent" ? MODEL_PRESETS.astra : MODEL_PRESETS.opus;
+  } else if (node.preset) {
+    const preset = resolvePresetOrShorthand(node.preset, config);
+    if (preset) {
+      base = {
+        instanceId: preset.instanceId,
+        model: preset.model,
+        ...(preset.options ? { options: preset.options.map((o) => ({ ...o })) } : {}),
+      };
+      desiredEffort = node.effort ?? preset.defaultEffort;
+    }
+  }
+
+  if (!base) {
+    // Explicit node.role takes precedence over action override; inferred role allows profile action override (e.g. design -> neon).
+    const route = node.role
+      ? (prof.roles[node.role] ?? prof.actions?.[node.action])
+      : (prof.actions?.[node.action] ?? prof.roles[effectiveRole]);
+
+    let resolved = resolveRouteToBase(route, config);
+
+    // Keep review cross-provider from the implementer when the profile configures a crossProviderFallback.
+    if (
+      resolved &&
+      (effectiveRole === "reviewer" || node.action === "review") &&
+      lastImplementerInstanceId &&
+      resolved.base.instanceId === lastImplementerInstanceId &&
+      route?.crossProviderFallback
+    ) {
+      const flipped = resolveRouteToBase(route.crossProviderFallback, config);
+      if (flipped) resolved = flipped;
+    }
+
+    if (resolved) {
+      base = resolved.base;
+      desiredEffort = node.effort ?? resolved.routeEffort;
     } else {
-      base = roleDefault;
+      const fallbackPreset = config.presets.sonnet ?? BUILTIN_FLOW_MODELS.presets.sonnet;
+      base = { instanceId: fallbackPreset.instanceId, model: fallbackPreset.model };
+      desiredEffort = node.effort ?? fallbackPreset.defaultEffort;
     }
   }
 
@@ -569,13 +901,18 @@ function resolveModel(
     id: o.id,
     value: o.value,
   }));
+
+  const effortOpt = buildEffortOption(base.instanceId, base.model, desiredEffort);
+  const withoutEffort = effortOpt ? options.filter((o) => !isEffortOptionId(o.id)) : options;
+  if (effortOpt) withoutEffort.push(effortOpt);
+
   if (base.instanceId === "claudeAgent") {
-    const filtered = options.filter((o) => o.id !== "ultracode");
+    const filtered = withoutEffort.filter((o) => o.id !== "ultracode");
     filtered.push({ id: "ultracode", value: node.ultracode ?? defaultUltracode ?? false });
     return { instanceId: base.instanceId, model: base.model, options: filtered };
   }
-  return options.length > 0
-    ? { instanceId: base.instanceId, model: base.model, options }
+  return withoutEffort.length > 0
+    ? { instanceId: base.instanceId, model: base.model, options: withoutEffort }
     : { instanceId: base.instanceId, model: base.model };
 }
 
@@ -622,17 +959,19 @@ function buildBrief(opts: {
   node: {
     id: string;
     action: string;
+    role?: string;
     lenses?: ReadonlyArray<string>;
     task: string;
     inputsFrom?: ReadonlyArray<string>;
     ultracode?: boolean;
   };
+  effectiveRole: string;
   skillsMap: Record<string, string>;
   results: Record<string, StoredResult>;
   runDir: string;
   extraInstruction?: string;
 }): string {
-  const { goal, node, skillsMap, results, runDir, extraInstruction } = opts;
+  const { goal, node, effectiveRole, skillsMap, results, runDir, extraInstruction } = opts;
   const skillNames = [node.action, ...(node.lenses ?? [])];
   const skillBlocks = skillNames.map((name) => {
     const body = skillsMap[name];
@@ -641,7 +980,7 @@ function buildBrief(opts: {
 
   const boundaryLines = [
     "- You are a single atomic node inside a T3 `dynamic-flow` run. Stay focused on this node's scoped task.",
-    "- Synchronous, non-conflicting subagents that finish within your turn (e.g., read-only research helpers, or disjoint edits inside your own isolated worktree) are fine.",
+    "- Synchronous, non-conflicting subagents that finish within your turn (e.g., read-only `explorer` helpers, or disjoint edits inside your own isolated worktree) are fine.",
     "- Do not invoke `/flow`, start another workflow, launch cross-turn async `delegate_task` waits, or spawn editing subagents that could contend on a shared workspace.",
     `- Durable run artifacts directory: \`${runDir}\` (persistent across restarts; never use \`/tmp\` for handoff files).`,
   ];
@@ -664,7 +1003,7 @@ function buildBrief(opts: {
 
   const coreBeforePrior = [
     `# Goal\n${goal}`,
-    `# Node (${node.id} · ${skillNames.join(" + ")})\n${node.task}`,
+    `# Node (${node.id} · role: ${effectiveRole} · ${skillNames.join(" + ")})\n${node.task}`,
     `# Execution Boundary\n${boundaryLines.join("\n")}`,
     `# Atomic Skills\n${skillBlocks.join("\n\n")}`,
   ];
@@ -704,10 +1043,12 @@ function buildWorkspace(node: {
 type NodeInput = {
   id: string;
   action: string;
+  role?: string;
   lenses?: ReadonlyArray<string>;
   task: string;
   inputsFrom?: ReadonlyArray<string>;
   preset?: string;
+  effort?: EffortName;
   model?: ResolvedModel;
   ultracode?: boolean;
   workspace?: "root" | "worktree";
@@ -751,6 +1092,10 @@ type PayloadInput = {
   tags?: ReadonlyArray<string>;
   skillsDir?: string;
   artifactsDir?: string;
+  modelsConfigPath?: string;
+  profile?: string;
+  presets?: Record<string, PresetEntry>;
+  roleDefaults?: Record<string, RouteEntry>;
   defaultUltracode?: boolean;
   notifyThreadId?: string;
   notifyMode?: "gates" | "stages" | "off";
@@ -761,7 +1106,7 @@ type PayloadInput = {
 export default workflow(
   "dynamic-flow",
   {
-    version: 3,
+    version: 4,
     payload: FlowPayload,
     asks: {
       gate: "Workflow gate",
@@ -819,6 +1164,25 @@ export default workflow(
         return readSkillsMap(payload.skillsDir);
       }),
     );
+
+    const modelsConfigJson = yield* step(
+      "load-models-config",
+      { returns: Schema.String },
+      Effect.gen(function* () {
+        const loaded = loadFlowModelsConfig({
+          project: payload.project,
+          modelsConfigPath: payload.modelsConfigPath,
+          profile: payload.profile,
+          presets: payload.presets,
+          roleDefaults: payload.roleDefaults,
+        });
+        return JSON.stringify(loaded);
+      }),
+    );
+    const modelsState = JSON.parse(modelsConfigJson) as {
+      config: FlowModelsConfig;
+      activeProfile: string;
+    };
 
     const runDir = yield* step(
       "init-run-dir",
@@ -906,6 +1270,7 @@ export default workflow(
           const taskText = retryGuidance
             ? `${opts.node.task}\n\nRetry guidance (attempt #${attempt}): ${retryGuidance}`
             : opts.node.task;
+          const effectiveRole = resolveEffectiveRole(opts.node, modelsState.config);
           const brief = buildBrief({
             goal: payload.goal,
             node: {
@@ -913,6 +1278,7 @@ export default workflow(
               task: taskText,
               ultracode: opts.node.ultracode ?? payload.defaultUltracode,
             },
+            effectiveRole,
             skillsMap,
             results: opts.mergedResults,
             runDir,
@@ -1072,7 +1438,12 @@ export default workflow(
       extraInputs?: Record<string, StoredResult>,
     ) =>
       Effect.gen(function* () {
-        const model = resolveModel(node, lastImplementerInstanceId, payload.defaultUltracode);
+        const model = resolveModel(
+          node,
+          modelsState,
+          lastImplementerInstanceId,
+          payload.defaultUltracode,
+        );
         const mergedResults = extraInputs ? { ...results, ...extraInputs } : results;
         const ran = yield* runAgentWithRecovery<{
           status: "done" | "needs_changes" | "blocked";
@@ -1320,19 +1691,24 @@ export default workflow(
           );
         }
         const planner = stage.planner;
-        const model = resolveModel(planner, lastImplementerInstanceId, payload.defaultUltracode);
+        const model = resolveModel(
+          planner,
+          modelsState,
+          lastImplementerInstanceId,
+          payload.defaultUltracode,
+        );
         const expandExtra = [
           "Return structured JSON matching ExpandOutput:",
           '- status: "done" | "blocked"',
           `- summary: concise synthesis of decisions, trade-offs, and chosen direction (keep <= ${INLINE_SUMMARY_CAP} characters)`,
           `- If your synthesis is long, write the full plan to \`${join(runDir, `${sanitizeSegment(planner.id)}.md`)}\` and reference that path in \`summary\` and downstream node tasks.`,
           "- nextStages: ordered array of stages to execute next. Each stage can be one of 5 kinds:",
-          '  1. `kind: "agents"` (default if omitted): `{ id, kind: "agents", mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, lenses?, task, inputsFrom?, preset?, ultracode?, workspace?: "root" | "worktree", timeout? }] }`',
+          '  1. `kind: "agents"` (default if omitted): `{ id, kind: "agents", mode: "serial" | "parallel", concurrency?, nodes: [{ id, action, role?, lenses?, task, inputsFrom?, preset?, effort?, ultracode?, workspace?: "root" | "worktree", timeout? }] }`',
           '  2. `kind: "loop"`: `{ id, kind: "loop", maxRounds?: 2..3, checks: [verify/review nodes], fix: fix node }` — bounded convergence loop for `verify/review <=> fix` so QA never spins forever.',
           '  3. `kind: "milestone"`: `{ id, kind: "milestone", title, summary?, nextTitle?, inputsFrom? }` — auto-copilot forward checkpoint: pushes a concise progress report back to the main thread and immediately advances to the next stage without pausing.',
           '  4. `kind: "expand"`: `{ id, kind: "expand", planner: {...}, confirm?: false, askTitle? }` — just-in-time planning for a subsequent milestone against the updated repo (set `confirm: false` when the user already approved the multi-milestone roadmap).',
           '  5. `kind: "ask"`: `{ id, kind: "ask", title, choices?, inputsFrom? }` — pause only for genuine unresolved product/architecture decisions.',
-          'For multi-milestone roadmaps, structure each milestone as its own implementation/expand stage + bounded `loop` + `milestone` checkpoint so auto-copilot reports each milestone and advances automatically. Use `workspace: "worktree"` for parallel code-editing nodes. Leave `ultracode` omitted/false unless specifically requested. Keep node ids unique across the run.',
+          'Prefer setting `role` (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `hard-case`) so the active model profile selects the right model and effort automatically (use `worker` for normal scoped coding, `migrator` for large multi-file refactors, `hard-case` for deepest reasoning; omit `preset` unless a specific model is needed). For multi-milestone roadmaps, structure each milestone as its own implementation/expand stage + bounded `loop` + `milestone` checkpoint so auto-copilot reports each milestone and advances automatically. Use `workspace: "worktree"` for parallel code-editing nodes. Leave `ultracode` omitted/false unless specifically requested. Keep node ids unique across the run.',
         ].join("\n");
 
         const planStepName = `${prefix}/expand-plan-${stage.id}`;

@@ -1,0 +1,179 @@
+{
+  "version": 1,
+  "defaultProfile": "multi",
+  "presets": {
+    "opus": {
+      "instanceId": "claudeAgent",
+      "model": "claude-opus-5-6",
+      "defaultEffort": "high"
+    },
+    "sonnet": {
+      "instanceId": "claudeAgent",
+      "model": "claude-sonnet-5-6",
+      "defaultEffort": "medium"
+    },
+    "fable": {
+      "instanceId": "claudeAgent",
+      "model": "claude-fable-5-2",
+      "defaultEffort": "high"
+    },
+    "haiku": {
+      "instanceId": "claudeAgent",
+      "model": "claude-haiku-5-5",
+      "defaultEffort": "low"
+    },
+    "astra": {
+      "instanceId": "codex",
+      "model": "gpt-6.3-astra",
+      "defaultEffort": "medium"
+    },
+    "sol": {
+      "instanceId": "codex",
+      "model": "gpt-6.2-sol",
+      "defaultEffort": "medium"
+    },
+    "luna": {
+      "instanceId": "codex",
+      "model": "gpt-6-luna",
+      "defaultEffort": "low"
+    },
+    "neon": {
+      "instanceId": "antigravity",
+      "model": "gemini-4-neon",
+      "defaultEffort": "high"
+    },
+    "helium": {
+      "instanceId": "antigravity",
+      "model": "gemini-helium",
+      "defaultEffort": "medium"
+    },
+    "carbon": {
+      "instanceId": "antigravity",
+      "model": "gemini-4-carbon",
+      "defaultEffort": "high"
+    },
+    "hydrogen": {
+      "instanceId": "antigravity",
+      "model": "gemini-4-hydrogen",
+      "defaultEffort": "medium"
+    }
+  },
+  "actionToRole": {
+    "explore": "explorer",
+    "implement": "worker",
+    "verify": "verifier",
+    "write": "verifier",
+    "plan": "planner",
+    "design": "planner",
+    "review": "reviewer",
+    "debug": "reviewer"
+  },
+  "profiles": {
+    "multi": {
+      "description": "Cross-provider best-of-breed routing with automatic cross-provider reviewer flip.",
+      "roles": {
+        "explorer": { "preset": "helium", "effort": "low" },
+        "worker": { "preset": "astra", "effort": "medium" },
+        "verifier": { "preset": "sonnet", "effort": "medium" },
+        "planner": { "preset": "opus", "effort": "high" },
+        "reviewer": {
+          "preset": "opus",
+          "effort": "high",
+          "crossProviderFallback": { "preset": "astra", "effort": "high" }
+        },
+        "migrator": { "preset": "astra", "effort": "xhigh" },
+        "hard-case": { "preset": "opus", "effort": "max" }
+      },
+      "actions": {
+        "design": { "preset": "neon", "effort": "high" },
+        "debug": { "preset": "astra", "effort": "high" }
+      },
+      "council": ["opus", "astra", "neon"]
+    },
+    "claude": {
+      "description": "Single-harness Claude Opus 5.6 across five effort levels.",
+      "roles": {
+        "explorer": { "preset": "opus", "effort": "low" },
+        "worker": { "preset": "opus", "effort": "medium" },
+        "verifier": { "preset": "opus", "effort": "medium" },
+        "planner": { "preset": "opus", "effort": "high" },
+        "reviewer": { "preset": "opus", "effort": "high" },
+        "migrator": { "preset": "opus", "effort": "xhigh" },
+        "hard-case": { "preset": "opus", "effort": "max" }
+      },
+      "council": ["opus", "sonnet", "fable"]
+    },
+    "codex": {
+      "description": "Single-harness Codex GPT-6.3 Astra across five effort levels.",
+      "roles": {
+        "explorer": { "preset": "astra", "effort": "low" },
+        "worker": { "preset": "astra", "effort": "medium" },
+        "verifier": { "preset": "astra", "effort": "medium" },
+        "planner": { "preset": "astra", "effort": "high" },
+        "reviewer": { "preset": "astra", "effort": "high" },
+        "migrator": { "preset": "astra", "effort": "xhigh" },
+        "hard-case": { "preset": "astra", "effort": "max" }
+      },
+      "council": ["astra", "sol", "astra"]
+    },
+    "antigravity": {
+      "description": "Single-harness Antigravity Gemini 4 Helium + Neon across effort levels.",
+      "roles": {
+        "explorer": { "preset": "helium", "effort": "low" },
+        "worker": { "preset": "helium", "effort": "medium" },
+        "verifier": { "preset": "helium", "effort": "medium" },
+        "planner": { "preset": "neon", "effort": "high" },
+        "reviewer": { "preset": "neon", "effort": "high" },
+        "migrator": { "preset": "neon", "effort": "xhigh" },
+        "hard-case": { "preset": "neon", "effort": "xhigh" }
+      },
+      "council": ["neon", "carbon", "helium"]
+    },
+    "budget": {
+      "description": "Cost-efficient routing using lighter models while keeping strong review and hard-case escalation.",
+      "roles": {
+        "explorer": { "preset": "helium", "effort": "low" },
+        "worker": { "preset": "sol", "effort": "medium" },
+        "verifier": { "preset": "haiku", "effort": "medium" },
+        "planner": { "preset": "sonnet", "effort": "high" },
+        "reviewer": {
+          "preset": "sonnet",
+          "effort": "high",
+          "crossProviderFallback": { "preset": "sol", "effort": "high" }
+        },
+        "migrator": { "preset": "astra", "effort": "high" },
+        "hard-case": { "preset": "opus", "effort": "high" }
+      },
+      "council": ["sonnet", "sol", "helium"]
+    }
+  },
+  "harnessRoles": {
+    "claude": {
+      "explorer": { "model": "inherit", "effort": "low" },
+      "worker": { "model": "inherit", "effort": "medium" },
+      "verifier": { "model": "inherit", "effort": "medium" },
+      "planner": { "model": "inherit", "effort": "high" },
+      "reviewer": { "model": "inherit", "effort": "high" },
+      "migrator": { "model": "inherit", "effort": "xhigh" },
+      "hard-case": { "model": "inherit", "effort": "max" }
+    },
+    "codex": {
+      "explorer": { "effort": "low" },
+      "worker": { "effort": "medium" },
+      "verifier": { "effort": "medium" },
+      "planner": { "effort": "high" },
+      "reviewer": { "effort": "high" },
+      "migrator": { "effort": "xhigh" },
+      "hard-case": { "effort": "max" }
+    },
+    "antigravity": {
+      "explorer": { "model": "flash" },
+      "worker": { "model": "inherit" },
+      "verifier": { "model": "flash" },
+      "planner": { "model": "pro" },
+      "reviewer": { "model": "pro" },
+      "migrator": { "model": "pro" },
+      "hard-case": { "model": "pro" }
+    }
+  }
+}
