@@ -9,11 +9,13 @@ Compose atomic skills into a **role-driven** execution graph and dispatch it acr
 
 ## 1. Choose the dispatch tier
 
-Route every request to the lightest tier that fits:
+**Claude `ultracode` passthrough:** If the main session has Claude `ultracode` enabled, **do not perform any `/flow` orchestration** (no dispatch graph, no `delegate_task`, no `dynamic-flow`)—hand execution completely to Claude Agent's own dynamic workflow.
+
+Otherwise, route every request to the lightest tier that fits:
 
 | Tier | When to use | Execution | Preview |
 | --- | --- | --- | --- |
-| **Small** | Scoped 1–2 step work a single harness can finish cleanly (or a single-session Claude `ultracode` run); no cross-provider review or parallel worktrees needed | **Inline in current harness + native subagent roles** — stay on balanced main session, delegate specialized subtasks by role (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `hard-case`) | None (state plan in 1 line and start) |
+| **Small** | Scoped 1–2 step work a single harness can finish cleanly; no cross-provider review or parallel worktrees needed | **Inline in current harness + native subagent roles** — stay on balanced main session, delegate specialized subtasks by role (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `hard-case`) | None (state plan in 1 line and start) |
 | **Medium** | Clear 2–4 step work needing cross-provider role routing (e.g., `planner` → `worker` → `verifier` + cross-provider `reviewer`) or 2–3 parallel / `worktree` units, finished interactively in one session | **Current thread + `delegate_task`** — resolve each role via `~/.t3/flow-models.json` + active `profile`; child threads stay nested here and wake automatically | Compact 3–5 line preview (role, action, model/effort, parallel/worktree); launch after confirmation (skip if user said to proceed) |
 | **Large** | Long-running / walk-away work, ambiguous architecture, or anything needing checkpoint durability, `ask` gates, dynamic `expand`, automated `loop` (`verify/review` → `fix`), or a **3-Model Research Council** | **`dynamic-flow` Durable Workflow** (`t3 workflow start dynamic-flow`) with `notifyThreadId` | Full dispatch graph preview before launching |
 
