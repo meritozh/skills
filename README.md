@@ -18,11 +18,11 @@ Three orthogonal layers plus one shared **Role** dispatch contract:
 | --- | --- | --- | --- |
 | `explorer` | `low` | `helium` (`gemini-helium`) | Read-only file search, log reading, call-path mapping |
 | `worker` | `medium` | `astra` (`gpt-6.3-astra`) | Routine scoped feature implementation, fixes, tests |
-| `verifier` | `medium` | `sonnet` (`claude-sonnet-5-6`) | Real tests, builds, live checks, pass/fail verdicts & summaries |
-| `planner` | `high` | `opus` (`claude-opus-5-6`) / `design`: `neon` | Architecture boundaries, interfaces, UI/UX design, synthesis |
+| `verifier` | `medium` | `sonnet` (`claude-sonnet-5-5`) | Real tests, builds, live checks, pass/fail verdicts & summaries |
+| `planner` | `high` | `opus` (`claude-opus-5-5`) / `design`: `neon` | Architecture boundaries, interfaces, UI/UX design, synthesis |
 | `reviewer` | `high` | `opus` (auto-flips to `astra` if implementer was Claude) | Fresh-eyes read-only diff review & bug triage |
 | `migrator` | `xhigh` | `astra` (`gpt-6.3-astra`) | 30+ min multi-file refactors & migrations |
-| `hard-case` | `max` | `opus` (`claude-opus-5-6`) | Deepest reasoning: race conditions, deadlocks, formal invariants |
+| `hard-case` | `max` | `opus` (`claude-opus-5-5`) | Deepest reasoning: race conditions, deadlocks, formal invariants |
 
 ## Skills
 

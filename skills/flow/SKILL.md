@@ -49,11 +49,11 @@ Inside `dynamic-flow`, Claude nodes default to `ultracode: false` (to avoid nest
 | --- | --- | --- | --- | --- | --- |
 | `explorer` | `explore` | `helium` | `antigravity` / `gemini-helium` | `low` | Fast read-only search, logs, call paths |
 | `worker` | `implement` | `astra` | `codex` / `gpt-6.3-astra` | `medium` | Routine scoped implementation; parallel edits use `workspace: "worktree"` |
-| `verifier` | `verify`, `write` | `sonnet` | `claudeAgent` / `claude-sonnet-5-6` | `medium` | Real tests, builds, live checks, PR/change summaries |
-| `planner` | `plan`, `design` | `opus` (`design`: `neon`) | `claudeAgent` / `claude-opus-5-6` (`antigravity` / `gemini-4-neon`) | `high` | Boundaries, interfaces, UI/UX structure, synthesis |
-| `reviewer` | `review`, `debug` | `opus` (`debug`: `astra`) | `claudeAgent` / `claude-opus-5-6` (`codex` / `gpt-6.3-astra`) | `high` | Cross-provider from implementer in `multi`/`budget` (flips to `astra` if implementer was Claude) |
+| `verifier` | `verify`, `write` | `sonnet` | `claudeAgent` / `claude-sonnet-5-5` | `medium` | Real tests, builds, live checks, PR/change summaries |
+| `planner` | `plan`, `design` | `opus` (`design`: `neon`) | `claudeAgent` / `claude-opus-5-5` (`antigravity` / `gemini-4-neon`) | `high` | Boundaries, interfaces, UI/UX structure, synthesis |
+| `reviewer` | `review`, `debug` | `opus` (`debug`: `astra`) | `claudeAgent` / `claude-opus-5-5` (`codex` / `gpt-6.3-astra`) | `high` | Cross-provider from implementer in `multi`/`budget` (flips to `astra` if implementer was Claude) |
 | `migrator` | heavy `implement` | `astra` | `codex` / `gpt-6.3-astra` | `xhigh` | 30+ min multi-file refactors & migrations |
-| `hard-case` | deep `debug` / `plan` | `opus` | `claudeAgent` / `claude-opus-5-6` | `max` | Deepest reasoning: race conditions, deadlocks, formal invariants |
+| `hard-case` | deep `debug` / `plan` | `opus` | `claudeAgent` / `claude-opus-5-5` | `max` | Deepest reasoning: race conditions, deadlocks, formal invariants |
 
 **Single-harness profiles** (`profile: "claude" | "codex" | "antigravity"`) keep all roles on one harness across its 5 effort levels (matching the installed local subagents); `profile: "budget"` routes to lighter models (`helium`, `sol`, `haiku`, `sonnet`). Effort is automatically translated & clamped per provider (`effort` for Claude, `reasoningEffort` for Codex, `thought_level` for Antigravity).
 
@@ -70,7 +70,7 @@ When running **Small** inside Claude Code, Codex, or Antigravity:
 
 When a task is complex, architectural, ambiguous, or has no standard paradigm:
 1. **Parallel Research & Proposal (`agents`, `mode: "parallel"`)**: run three independent `/explore` nodes with lenses `["first-principles", "options", "evidence"]` using the active profile's `council` presets (default `multi`: `opus`, `astra`, `neon` at `high` effort):
-   - `preset: "opus"` (`claudeAgent` / `claude-opus-5-6`)
+   - `preset: "opus"` (`claudeAgent` / `claude-opus-5-5`)
    - `preset: "astra"` (`codex` / `gpt-6.3-astra`)
    - `preset: "neon"` (`antigravity` / `gemini-4-neon`)
    Each writes its **full proposal to a durable file** in the run's artifact directory (never `/tmp`, and never pasted verbatim into `summary`—keep `summary` ≤ 4,000 chars and list the file path in `artifacts`). If the user wants the research committed, pass `artifactsDir` or copy into `docs/research/` in the repo.

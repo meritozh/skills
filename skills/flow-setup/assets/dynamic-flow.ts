@@ -205,8 +205,8 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
   version: 1,
   defaultProfile: "multi",
   presets: {
-    opus: { instanceId: "claudeAgent", model: "claude-opus-5-6", defaultEffort: "high" },
-    sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-6", defaultEffort: "medium" },
+    opus: { instanceId: "claudeAgent", model: "claude-opus-5-5", defaultEffort: "high" },
+    sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-5", defaultEffort: "medium" },
     fable: { instanceId: "claudeAgent", model: "claude-fable-5-2", defaultEffort: "high" },
     haiku: { instanceId: "claudeAgent", model: "claude-haiku-5-5", defaultEffort: "low" },
     astra: { instanceId: "codex", model: "gpt-6.3-astra", defaultEffort: "medium" },
