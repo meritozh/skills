@@ -205,8 +205,8 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
   version: 1,
   defaultProfile: "multi",
   presets: {
-    opus: { instanceId: "claudeAgent", model: "claude-opus-5-5", defaultEffort: "high" },
-    sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-5", defaultEffort: "medium" },
+    opus: { instanceId: "claudeAgent", model: "claude-opus-5-6", defaultEffort: "high" },
+    sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-6", defaultEffort: "medium" },
     fable: { instanceId: "claudeAgent", model: "claude-fable-5-2", defaultEffort: "high" },
     haiku: { instanceId: "claudeAgent", model: "claude-haiku-5-5", defaultEffort: "low" },
     astra: { instanceId: "codex", model: "gpt-6.3-astra", defaultEffort: "medium" },
@@ -504,15 +504,18 @@ function runChildAsync(
   cmd: string,
   args: ReadonlyArray<string>,
   timeoutMs: number,
-): Promise<{ ok: boolean; code: number | null; stderr: string }> {
+  maxStdoutBytes = 4_000,
+): Promise<{ ok: boolean; code: number | null; stdout: string; stderr: string }> {
   return new Promise((resolve) => {
     let settled = false;
-    let output = "";
-    const finish = (ok: boolean, code: number | null, errText: string) => {
+    let stdout = "";
+    let stderr = "";
+    const finish = (ok: boolean, code: number | null, errText?: string) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      resolve({ ok, code, stderr: errText.trim() });
+      const finalErr = errText !== undefined ? errText : stderr;
+      resolve({ ok, code, stdout: stdout.trim(), stderr: finalErr.trim() });
     };
     let child;
     try {
@@ -530,15 +533,17 @@ function runChildAsync(
       } catch {
         // ignore
       }
-      finish(false, null, `timed out after ${timeoutMs}ms${output ? ` (${output.trim()})` : ""}`);
+      const tail = (stderr || stdout).trim().slice(0, 500);
+      finish(false, null, `timed out after ${timeoutMs}ms${tail ? ` (${tail})` : ""}`);
     }, timeoutMs);
-    const appendOut = (chunk: Buffer | string) => {
-      if (output.length < 1_000) output += String(chunk);
-    };
-    child.stdout?.on("data", appendOut);
-    child.stderr?.on("data", appendOut);
+    child.stdout?.on("data", (chunk: Buffer | string) => {
+      if (stdout.length < maxStdoutBytes) stdout += String(chunk);
+    });
+    child.stderr?.on("data", (chunk: Buffer | string) => {
+      if (stderr.length < 4_000) stderr += String(chunk);
+    });
     child.on("error", (err: Error) => finish(false, null, err.message));
-    child.on("close", (code: number | null) => finish(code === 0, code, output));
+    child.on("close", (code: number | null) => finish(code === 0, code));
   });
 }
 
@@ -564,7 +569,7 @@ async function sendThreadMessage(
   if (!res.ok && runDir) {
     appendStatusLine(
       runDir,
-      `WARN thread-notify failed (code=${res.code ?? "null"}): ${res.stderr || "unknown error"}`,
+      `WARN thread-notify failed (code=${res.code ?? "null"}): ${res.stderr || res.stdout || "unknown error"}`,
     );
   }
 }
@@ -592,6 +597,132 @@ function formatThreadRef(thread: unknown): string | null {
     }
   }
   return String(thread);
+}
+
+const FailureInspection = Schema.Struct({
+  failFast: Schema.Boolean,
+  kind: Schema.Literals(["refusal", "empty_output", "other"]),
+  detail: Schema.String,
+});
+
+type FailureInspectionResult = {
+  failFast: boolean;
+  kind: "refusal" | "empty_output" | "other";
+  detail: string;
+};
+
+const REFUSAL_PATTERNS: ReadonlyArray<RegExp> = [
+  /\bapi_key_safeguard_paused\b/i,
+  /\bsafeguard_notice\b/i,
+  /\bsafety_classifier\b/i,
+  /\brefusal_source\b/i,
+  /\bstop_reason["']?\s*[:=]\s*["']?refusal\b/i,
+  /anthropic\.com\/legal\/aup\b/i,
+  /API Error:[^\n]*can['’]t help with this/i,
+  /can['’]t help with this\.\s*Start a new session/i,
+  /\bcontent_filter\b/i,
+  /\bcontent_policy_violation\b/i,
+  /\bPROHIBITED_CONTENT\b/,
+  /\bfinish_reason["']?\s*[:=]\s*["']?(?:SAFETY|PROHIBITED_CONTENT|BLOCKLIST|RECITATION)\b/i,
+  /\b(?:violat(?:es?|ing)|blocked by)\b[^\n]{0,80}\b(?:usage policy|acceptable use policy|safety polic|content policy)\b/i,
+  /\b(?:safety|safeguard)\s+(?:refusal|block|pause|circuit[- ]?breaker)\b/i,
+];
+
+function detectRefusalText(text: string): boolean {
+  if (!text) return false;
+  return REFUSAL_PATTERNS.some((re) => re.test(text));
+}
+
+function compactOneLine(text: string, maxChars = 400): string {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  return cleaned.length > maxChars ? `${cleaned.slice(0, maxChars - 1)}…` : cleaned;
+}
+
+function extractThreadId(thread: unknown): string | null {
+  if (!thread) return null;
+  if (typeof thread === "string") return thread || null;
+  if (typeof thread === "object") {
+    const rec = thread as Record<string, unknown>;
+    if (typeof rec.threadId === "string" && rec.threadId) return rec.threadId;
+    if (typeof rec.id === "string" && rec.id) return rec.id;
+  }
+  return null;
+}
+
+async function inspectAgentFailure(
+  reason: string,
+  thread: unknown,
+): Promise<FailureInspectionResult> {
+  if (detectRefusalText(reason)) {
+    return { failFast: true, kind: "refusal", detail: compactOneLine(reason) };
+  }
+
+  const threadId = extractThreadId(thread);
+  if (!threadId) {
+    return { failFast: false, kind: "other", detail: compactOneLine(reason) };
+  }
+
+  const res = await runChildAsync(
+    findT3Bin(),
+    ["thread", "show", "--json", "--messages", "4", threadId],
+    10_000,
+    2_000_000,
+  );
+  if (!res.ok || !res.stdout) {
+    return { failFast: false, kind: "other", detail: compactOneLine(reason) };
+  }
+
+  try {
+    const parsed = JSON.parse(res.stdout) as {
+      thread?: { status?: string };
+      messages?: ReadonlyArray<{ role?: string; text?: string }>;
+      error?: string | null;
+    };
+
+    const threadErr = typeof parsed.error === "string" ? parsed.error.trim() : "";
+    if (threadErr && detectRefusalText(threadErr)) {
+      return { failFast: true, kind: "refusal", detail: compactOneLine(threadErr) };
+    }
+
+    const assistantTexts = Array.isArray(parsed.messages)
+      ? parsed.messages
+          .filter((m) => m?.role === "assistant" && typeof m.text === "string")
+          .map((m) => m.text!.trim())
+          .filter(Boolean)
+      : [];
+
+    for (let i = assistantTexts.length - 1; i >= 0; i--) {
+      if (detectRefusalText(assistantTexts[i])) {
+        return { failFast: true, kind: "refusal", detail: compactOneLine(assistantTexts[i]) };
+      }
+    }
+
+    // Silent empty-output failure (e.g., upstream output_tokens = 0 with no assistant text and no non-refusal error).
+    if (
+      assistantTexts.length === 0 &&
+      !threadErr &&
+      (parsed.thread?.status === "failed" ||
+        /turn was cut short|did not return a result/i.test(reason))
+    ) {
+      return {
+        failFast: true,
+        kind: "empty_output",
+        detail: `empty assistant output (${compactOneLine(reason)})`,
+      };
+    }
+
+    if (threadErr) {
+      return {
+        failFast: false,
+        kind: "other",
+        detail: `${compactOneLine(reason, 180)} — ${compactOneLine(threadErr, 260)}`,
+      };
+    }
+  } catch {
+    // Ignore malformed CLI JSON and fall back to the original failure reason.
+  }
+
+  return { failFast: false, kind: "other", detail: compactOneLine(reason) };
 }
 
 function appendStatusLine(runDir: string, line: string): void {
@@ -1300,6 +1431,40 @@ export default workflow(
           if (opts.node.runtimeMode) agentOpts.runtimeMode = opts.node.runtimeMode;
           if (opts.node.interactionMode) agentOpts.interactionMode = opts.node.interactionMode;
 
+          const stopOnRefusal = (
+            kind: "refusal" | "empty_output",
+            detail: string,
+            childThreadRef: string | null,
+          ) =>
+            Effect.gen(function* () {
+              const modelLabel = `${opts.model.instanceId}/${opts.model.model}`;
+              const label = kind === "refusal" ? "Refusal/safeguard" : "Empty-output";
+              yield* notifyEvent(`${stepName}/refusal-notify`, {
+                level: "gate",
+                desktopTitle: `T3 Flow Fail-Fast · ${payload.title}`,
+                desktopBody: `${label} at ${opts.node.id} (${opts.model.model}) — stopped immediately to protect account.`,
+                statusLine: `FAIL-FAST (${kind}) \`${opts.node.id}\` [${modelLabel}] (attempt #${attempt}): ${detail}`,
+                threadMessage: [
+                  "[dynamic-flow event: node-refusal]",
+                  `Run: ${run.id} (${payload.title})`,
+                  `Node: ${opts.node.id} (${opts.node.action}, attempt #${attempt})`,
+                  `Model: ${modelLabel}`,
+                  `Kind: ${kind}`,
+                  `Detail: ${detail}`,
+                  childThreadRef ? `Child thread: ${childThreadRef}` : "",
+                  `Artifacts dir: ${runDir}`,
+                  "",
+                  "Fail-fast stopped this run immediately to avoid repeated upstream refusal/safeguard hits.",
+                  "Report the exact refusal/empty-output detail to the user. Do NOT re-run the same prompt verbatim—revise the triggering prompt/skill wording or switch model (e.g., opus or another provider) before starting a new run.",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              });
+              return yield* stop(
+                `${label} fail-fast at ${opts.node.id} (${modelLabel}): ${detail}`,
+              );
+            });
+
           const attemptOut = yield* agent.try(stepName, agentOpts);
           if (attemptOut.outcome === "done") {
             const rawVal = attemptOut.value as {
@@ -1307,6 +1472,16 @@ export default workflow(
               summary?: string;
               artifacts?: ReadonlyArray<string>;
             };
+            if (typeof rawVal?.summary === "string" && detectRefusalText(rawVal.summary)) {
+              const childThreadRef = formatThreadRef(
+                (attemptOut as Record<string, unknown>).thread,
+              );
+              return yield* stopOnRefusal(
+                "refusal",
+                compactOneLine(rawVal.summary),
+                childThreadRef,
+              );
+            }
             if (rawVal?.status !== "blocked") {
               return { stepName, skipped: false, value: attemptOut.value as T };
             }
@@ -1381,16 +1556,35 @@ export default workflow(
 
           const failWait = `${stepName}/fail-ask`;
           const childThreadRef = formatThreadRef(attemptOut.thread);
+          const inspectionAttempt = yield* step.try(
+            `${stepName}/refusal-check`,
+            { returns: FailureInspection },
+            Effect.promise(() => inspectAgentFailure(attemptOut.reason, attemptOut.thread)),
+          );
+          const inspection: FailureInspectionResult =
+            inspectionAttempt.outcome === "done"
+              ? inspectionAttempt.value
+              : {
+                  failFast: detectRefusalText(attemptOut.reason),
+                  kind: detectRefusalText(attemptOut.reason) ? "refusal" : "other",
+                  detail: compactOneLine(attemptOut.reason),
+                };
+
+          if (inspection.failFast && (inspection.kind === "refusal" || inspection.kind === "empty_output")) {
+            return yield* stopOnRefusal(inspection.kind, inspection.detail, childThreadRef);
+          }
+
+          const failureReason = inspection.detail || attemptOut.reason;
           yield* notifyEvent(`${stepName}/fail-notify`, {
             level: "gate",
             desktopTitle: `T3 Flow Failed · ${payload.title}`,
-            desktopBody: `Node ${opts.node.id} failed (attempt #${attempt}): ${attemptOut.reason}`,
-            statusLine: `FAILED \`${opts.node.id}\` (attempt #${attempt}): ${attemptOut.reason}`,
+            desktopBody: `Node ${opts.node.id} failed (attempt #${attempt}): ${failureReason}`,
+            statusLine: `FAILED \`${opts.node.id}\` (attempt #${attempt}): ${failureReason}`,
             threadMessage: [
               "[dynamic-flow event: node-failed]",
               `Run: ${run.id} (${payload.title})`,
               `Node: ${opts.node.id} (${opts.node.action}, attempt #${attempt})`,
-              `Reason: ${attemptOut.reason}`,
+              `Reason: ${failureReason}`,
               childThreadRef ? `Child thread: ${childThreadRef}` : "",
               `Artifacts dir: ${runDir}`,
               "",
@@ -1408,21 +1602,21 @@ export default workflow(
             data: {
               nodeId: opts.node.id,
               attempt,
-              reason: attemptOut.reason,
+              reason: failureReason,
               childThread: childThreadRef,
             },
             timeout: "2 days",
           });
 
           if (Option.isNone(decision) || decision.value.choice === "stop") {
-            return yield* stop(`Node ${opts.node.id} failed and stopped: ${attemptOut.reason}`);
+            return yield* stop(`Node ${opts.node.id} failed and stopped: ${failureReason}`);
           }
           if (decision.value.choice === "skip") {
             return {
               stepName,
               skipped: true,
               skipReason: decision.value.reason,
-              failReason: attemptOut.reason,
+              failReason: failureReason,
               blockedArtifacts: undefined as ReadonlyArray<string> | undefined,
               value: undefined as T,
             };

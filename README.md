@@ -18,11 +18,11 @@ Three orthogonal layers plus one shared **Role** dispatch contract:
 | --- | --- | --- | --- |
 | `explorer` | `low` | `helium` (`gemini-helium`) | Read-only file search, log reading, call-path mapping |
 | `worker` | `medium` | `astra` (`gpt-6.3-astra`) | Routine scoped feature implementation, fixes, tests |
-| `verifier` | `medium` | `sonnet` (`claude-sonnet-5-5`) | Real tests, builds, live checks, pass/fail verdicts & summaries |
-| `planner` | `high` | `opus` (`claude-opus-5-5`) / `design`: `neon` | Architecture boundaries, interfaces, UI/UX design, synthesis |
+| `verifier` | `medium` | `sonnet` (`claude-sonnet-5-6`) | Real tests, builds, live checks, pass/fail verdicts & summaries |
+| `planner` | `high` | `opus` (`claude-opus-5-6`) / `design`: `neon` | Architecture boundaries, interfaces, UI/UX design, synthesis |
 | `reviewer` | `high` | `opus` (auto-flips to `astra` if implementer was Claude) | Fresh-eyes read-only diff review & bug triage |
 | `migrator` | `xhigh` | `astra` (`gpt-6.3-astra`) | 30+ min multi-file refactors & migrations |
-| `hard-case` | `max` | `opus` (`claude-opus-5-5`) | Deepest reasoning: race conditions, deadlocks, formal invariants |
+| `hard-case` | `max` | `opus` (`claude-opus-5-6`) | Deepest reasoning: race conditions, deadlocks, formal invariants |
 
 ## Skills
 
@@ -44,7 +44,7 @@ Three orthogonal layers plus one shared **Role** dispatch contract:
 | Lenses | [adversarial](skills/adversarial/SKILL.md) | Actively try to break a proposal, diff, or conclusion before accepting it |
 | Lenses | [evidence](skills/evidence/SKILL.md) | Anchor every factual claim in inspected code or observed command output |
 | Lenses | [minimal](skills/minimal/SKILL.md) | Subtract and reuse before adding; keep diffs small and reversible |
-| Lenses | [unslop](skills/unslop/SKILL.md) | Remove AI filler, clichés, and buzzwords in English and Chinese |
+| Lenses | [unslop](skills/unslop/SKILL.md) | Tighten prose into concise, direct English or Chinese without filler, clichés, or buzzwords |
 
 ## Install
 
