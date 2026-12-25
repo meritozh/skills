@@ -15,6 +15,7 @@ const MAX_EXPAND_DEPTH = 3;
 
 const ActionName = Schema.Literals([
   "explore",
+  "research",
   "plan",
   "design",
   "implement",
@@ -27,6 +28,8 @@ const ActionName = Schema.Literals([
 const EffortLevel = Schema.Literals(["low", "medium", "high", "xhigh", "max", "ultra"]);
 
 const NotifyMode = Schema.Literals(["gates", "stages", "off"]);
+
+const SafeguardMode = Schema.Literals(["auto", "preemptive"]);
 
 const ModelOptionSpec = Schema.Struct({
   id: Schema.String,
@@ -56,6 +59,7 @@ const RoleRouteSpec = Schema.Struct({
   preset: Schema.optional(Schema.String),
   model: Schema.optional(ModelSpec),
   effort: Schema.optional(EffortLevel),
+  council: Schema.optional(Schema.Array(Schema.String)),
   crossProviderFallback: Schema.optional(FallbackRouteSpec),
 });
 
@@ -69,6 +73,7 @@ const NodeSpec = Schema.Struct({
   preset: Schema.optional(Schema.String),
   effort: Schema.optional(EffortLevel),
   model: Schema.optional(ModelSpec),
+  councilSeat: Schema.optional(Schema.Number),
   ultracode: Schema.optional(Schema.Boolean),
   workspace: Schema.optional(Schema.Literals(["root", "worktree"])),
   baseRef: Schema.optional(Schema.String),
@@ -142,6 +147,7 @@ const FlowPayload = Schema.Struct({
   presets: Schema.optional(Schema.Record(Schema.String, PresetSpec)),
   roleDefaults: Schema.optional(Schema.Record(Schema.String, RoleRouteSpec)),
   defaultUltracode: Schema.optional(Schema.Boolean),
+  safeguardMode: Schema.optional(SafeguardMode),
   notifyThreadId: Schema.optional(Schema.String),
   notifyMode: Schema.optional(NotifyMode),
   desktopNotify: Schema.optional(Schema.Boolean),
@@ -179,6 +185,7 @@ type RouteEntry = {
   preset?: string;
   model?: ResolvedModel;
   effort?: EffortName;
+  council?: ReadonlyArray<string>;
   crossProviderFallback?: {
     preset?: string;
     model?: ResolvedModel;
@@ -193,10 +200,17 @@ type ProfileEntry = {
   council?: ReadonlyArray<string>;
 };
 
+type SafeguardFallbackEntry = {
+  instanceId?: string;
+  model?: string;
+  preset?: string;
+};
+
 type FlowModelsConfig = {
   version: number;
   defaultProfile: string;
   presets: Record<string, PresetEntry>;
+  safeguardFallbacks?: Record<string, SafeguardFallbackEntry | string>;
   actionToRole: Record<string, string>;
   profiles: Record<string, ProfileEntry>;
 };
@@ -206,6 +220,7 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
   defaultProfile: "multi",
   presets: {
     opus: { instanceId: "claudeAgent", model: "claude-opus-5-6", defaultEffort: "high" },
+    opus55: { instanceId: "claudeAgent", model: "claude-opus-5-5", defaultEffort: "high" },
     sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-6", defaultEffort: "medium" },
     fable: { instanceId: "claudeAgent", model: "claude-fable-5-2", defaultEffort: "high" },
     haiku: { instanceId: "claudeAgent", model: "claude-haiku-5-5", defaultEffort: "low" },
@@ -217,8 +232,15 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
     carbon: { instanceId: "antigravity", model: "gemini-4-carbon", defaultEffort: "high" },
     hydrogen: { instanceId: "antigravity", model: "gemini-4-hydrogen", defaultEffort: "medium" },
   },
+  safeguardFallbacks: {
+    "claudeAgent/claude-opus-5-6": {
+      instanceId: "claudeAgent",
+      model: "claude-opus-5-5",
+    },
+  },
   actionToRole: {
     explore: "explorer",
+    research: "researcher",
     implement: "worker",
     verify: "verifier",
     write: "verifier",
@@ -240,13 +262,17 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
           crossProviderFallback: { preset: "astra", effort: "high" },
         },
         migrator: { preset: "astra", effort: "xhigh" },
+        researcher: {
+          preset: "opus",
+          effort: "xhigh",
+          council: ["opus", "astra", "neon"],
+        },
         "hard-case": { preset: "opus", effort: "max" },
       },
       actions: {
         design: { preset: "neon", effort: "high" },
         debug: { preset: "astra", effort: "high" },
       },
-      council: ["opus", "astra", "neon"],
     },
     claude: {
       roles: {
@@ -256,9 +282,13 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
         planner: { preset: "opus", effort: "high" },
         reviewer: { preset: "opus", effort: "high" },
         migrator: { preset: "opus", effort: "xhigh" },
+        researcher: {
+          preset: "opus",
+          effort: "xhigh",
+          council: ["opus", "sonnet", "fable"],
+        },
         "hard-case": { preset: "opus", effort: "max" },
       },
-      council: ["opus", "sonnet", "fable"],
     },
     codex: {
       roles: {
@@ -268,9 +298,13 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
         planner: { preset: "astra", effort: "high" },
         reviewer: { preset: "astra", effort: "high" },
         migrator: { preset: "astra", effort: "xhigh" },
+        researcher: {
+          preset: "astra",
+          effort: "xhigh",
+          council: ["astra", "sol", "astra"],
+        },
         "hard-case": { preset: "astra", effort: "max" },
       },
-      council: ["astra", "sol", "astra"],
     },
     antigravity: {
       roles: {
@@ -280,9 +314,13 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
         planner: { preset: "neon", effort: "high" },
         reviewer: { preset: "neon", effort: "high" },
         migrator: { preset: "neon", effort: "xhigh" },
+        researcher: {
+          preset: "neon",
+          effort: "xhigh",
+          council: ["neon", "carbon", "helium"],
+        },
         "hard-case": { preset: "neon", effort: "xhigh" },
       },
-      council: ["neon", "carbon", "helium"],
     },
     budget: {
       roles: {
@@ -296,9 +334,13 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
           crossProviderFallback: { preset: "sol", effort: "high" },
         },
         migrator: { preset: "astra", effort: "high" },
+        researcher: {
+          preset: "sonnet",
+          effort: "xhigh",
+          council: ["sonnet", "sol", "helium"],
+        },
         "hard-case": { preset: "opus", effort: "high" },
       },
-      council: ["sonnet", "sol", "helium"],
     },
   },
 };
@@ -319,10 +361,25 @@ function mergeFlowModelsConfig(
   if (override.profiles) {
     for (const [name, prof] of Object.entries(override.profiles)) {
       const existing = mergedProfiles[name];
+      const mergedRoles: Record<string, RouteEntry> = {
+        ...(existing?.roles ?? {}),
+        ...(prof.roles ?? {}),
+      };
+      // Preserve backward compatibility with legacy profile-level `council` overrides
+      // when `roles.researcher` was not explicitly overridden.
+      if (prof.council && prof.council.length > 0 && !prof.roles?.researcher) {
+        const baseResearcher = mergedRoles.researcher;
+        mergedRoles.researcher = {
+          ...(baseResearcher ?? {}),
+          preset: prof.council[0] ?? baseResearcher?.preset,
+          effort: baseResearcher?.effort ?? "xhigh",
+          council: [...prof.council],
+        };
+      }
       mergedProfiles[name] = {
         ...(existing?.description ? { description: existing.description } : {}),
         ...(prof.description ? { description: prof.description } : {}),
-        roles: { ...(existing?.roles ?? {}), ...(prof.roles ?? {}) },
+        roles: mergedRoles,
         ...(existing?.actions || prof.actions
           ? { actions: { ...(existing?.actions ?? {}), ...(prof.actions ?? {}) } }
           : {}),
@@ -338,6 +395,10 @@ function mergeFlowModelsConfig(
     version: override.version ?? base.version,
     defaultProfile: override.defaultProfile ?? base.defaultProfile,
     presets: { ...base.presets, ...(override.presets ?? {}) },
+    safeguardFallbacks: {
+      ...(base.safeguardFallbacks ?? {}),
+      ...(override.safeguardFallbacks ?? {}),
+    },
     actionToRole: { ...base.actionToRole, ...(override.actionToRole ?? {}) },
     profiles: mergedProfiles,
   };
@@ -777,6 +838,7 @@ function spillSummaryToDisk(
 function formatNodePlanLines(n: NodeInput, defaultUltracode?: boolean): Array<string> {
   const lenses = n.lenses?.length ? ` +${n.lenses.join(", +")}` : "";
   const roleTag = n.role ? ` | role: \`${n.role}\`` : "";
+  const seatTag = n.councilSeat !== undefined ? ` | seat: \`${n.councilSeat}\`` : "";
   const preset = n.preset ?? (n.model ? `${n.model.instanceId}/${n.model.model}` : "profile-default");
   const effortTag = n.effort ? ` | effort: \`${n.effort}\`` : "";
   const ultra = n.ultracode ?? defaultUltracode ?? false;
@@ -784,7 +846,7 @@ function formatNodePlanLines(n: NodeInput, defaultUltracode?: boolean): Array<st
   const timeout = n.timeout ?? "45 minutes";
   const rt = n.runtimeMode ?? "default";
   return [
-    `- **\`${n.id}\`** (\`${n.action}\`${lenses})${roleTag} | model: \`${preset}\`${effortTag} | ultracode: \`${ultra}\` | workspace: \`${ws}\` | runtimeMode: \`${rt}\` | timeout: \`${timeout}\``,
+    `- **\`${n.id}\`** (\`${n.action}\`${lenses})${roleTag}${seatTag} | model: \`${preset}\`${effortTag} | ultracode: \`${ultra}\` | workspace: \`${ws}\` | runtimeMode: \`${rt}\` | timeout: \`${timeout}\``,
     `  - Task: ${n.task.replace(/\s+/g, " ").trim()}`,
   ];
 }
@@ -811,6 +873,7 @@ function summarizeStagePreview(st: StageInput, defaultUltracode?: boolean): Reco
     id: n.id,
     action: n.action,
     ...(n.role ? { role: n.role } : {}),
+    ...(n.councilSeat !== undefined ? { councilSeat: n.councilSeat } : {}),
     lenses: n.lenses ?? [],
     preset: n.preset ?? "profile-default",
     ...(n.effort ? { effort: n.effort } : {}),
@@ -964,6 +1027,71 @@ function resolveEffectiveRole(node: { action: string; role?: string }, config: F
   return node.role ?? config.actionToRole[node.action] ?? "worker";
 }
 
+function resolveSafeguardFallbackTarget(
+  entry: SafeguardFallbackEntry | string | undefined,
+  config: FlowModelsConfig,
+): { instanceId: string; model: string } | null {
+  if (!entry) return null;
+  if (typeof entry === "string") {
+    const preset = resolvePresetOrShorthand(entry, config);
+    return preset ? { instanceId: preset.instanceId, model: preset.model } : null;
+  }
+  if (entry.instanceId && entry.model) {
+    return { instanceId: entry.instanceId, model: entry.model };
+  }
+  if (entry.preset) {
+    const preset = resolvePresetOrShorthand(entry.preset, config);
+    return preset ? { instanceId: preset.instanceId, model: preset.model } : null;
+  }
+  return null;
+}
+
+function rewriteModelWithFallback(
+  model: ResolvedModel,
+  target: { instanceId: string; model: string },
+): ResolvedModel {
+  const existingOptions = model.options ?? [];
+  const existingEffortOpt = existingOptions.find(
+    (o) => isEffortOptionId(o.id) && typeof o.value === "string",
+  );
+  const existingEffort = existingEffortOpt ? (existingEffortOpt.value as EffortName) : undefined;
+  const existingUltracodeOpt = existingOptions.find(
+    (o) => o.id === "ultracode" && typeof o.value === "boolean",
+  );
+
+  const preserved: Array<{ id: string; value: string | boolean }> =
+    target.instanceId === model.instanceId
+      ? existingOptions
+          .filter((o) => !isEffortOptionId(o.id) && o.id !== "ultracode")
+          .map((o) => ({ id: o.id, value: o.value }))
+      : [];
+
+  const effortOpt = buildEffortOption(target.instanceId, target.model, existingEffort);
+  if (effortOpt) preserved.push(effortOpt);
+
+  if (target.instanceId === "claudeAgent") {
+    preserved.push({
+      id: "ultracode",
+      value: existingUltracodeOpt ? Boolean(existingUltracodeOpt.value) : false,
+    });
+  }
+
+  return preserved.length > 0
+    ? { instanceId: target.instanceId, model: target.model, options: preserved }
+    : { instanceId: target.instanceId, model: target.model };
+}
+
+function applyActiveDowngrade(
+  model: ResolvedModel,
+  activeDowngrades?: Record<string, { instanceId: string; model: string }>,
+): ResolvedModel {
+  if (!activeDowngrades) return model;
+  const key = `${model.instanceId}/${model.model}`;
+  const target = activeDowngrades[key];
+  if (!target || `${target.instanceId}/${target.model}` === key) return model;
+  return rewriteModelWithFallback(model, target);
+}
+
 function resolveModel(
   node: {
     action: string;
@@ -971,11 +1099,14 @@ function resolveModel(
     preset?: string;
     effort?: EffortName;
     model?: ResolvedModel;
+    councilSeat?: number;
     ultracode?: boolean;
   },
   modelsState: { config: FlowModelsConfig; activeProfile: string },
   lastImplementerInstanceId?: string,
   defaultUltracode?: boolean,
+  councilSeatIndex?: number,
+  activeDowngrades?: Record<string, { instanceId: string; model: string }>,
 ): ResolvedModel {
   const { config, activeProfile } = modelsState;
   const prof = config.profiles[activeProfile] ?? config.profiles.multi ?? BUILTIN_FLOW_MODELS.profiles.multi;
@@ -1004,7 +1135,27 @@ function resolveModel(
       ? (prof.roles[node.role] ?? prof.actions?.[node.action])
       : (prof.actions?.[node.action] ?? prof.roles[effectiveRole]);
 
-    let resolved = resolveRouteToBase(route, config);
+    const councilList =
+      route?.council && route.council.length > 0
+        ? route.council
+        : effectiveRole === "researcher" && prof.council && prof.council.length > 0
+          ? prof.council
+          : undefined;
+
+    let resolved: { base: ResolvedModel; routeEffort?: EffortName } | null = null;
+    if (councilList && councilList.length > 0) {
+      const rawIdx =
+        node.councilSeat !== undefined
+          ? Math.max(0, Math.floor(node.councilSeat) - 1)
+          : (councilSeatIndex ?? 0);
+      const seatPresetKey = councilList[rawIdx % councilList.length];
+      resolved = resolveRouteToBase(
+        { preset: seatPresetKey, effort: route?.effort ?? "xhigh" },
+        config,
+      );
+    } else {
+      resolved = resolveRouteToBase(route, config);
+    }
 
     // Keep review cross-provider from the implementer when the profile configures a crossProviderFallback.
     if (
@@ -1037,14 +1188,18 @@ function resolveModel(
   const withoutEffort = effortOpt ? options.filter((o) => !isEffortOptionId(o.id)) : options;
   if (effortOpt) withoutEffort.push(effortOpt);
 
+  let resolvedModel: ResolvedModel;
   if (base.instanceId === "claudeAgent") {
     const filtered = withoutEffort.filter((o) => o.id !== "ultracode");
     filtered.push({ id: "ultracode", value: node.ultracode ?? defaultUltracode ?? false });
-    return { instanceId: base.instanceId, model: base.model, options: filtered };
+    resolvedModel = { instanceId: base.instanceId, model: base.model, options: filtered };
+  } else {
+    resolvedModel =
+      withoutEffort.length > 0
+        ? { instanceId: base.instanceId, model: base.model, options: withoutEffort }
+        : { instanceId: base.instanceId, model: base.model };
   }
-  return withoutEffort.length > 0
-    ? { instanceId: base.instanceId, model: base.model, options: withoutEffort }
-    : { instanceId: base.instanceId, model: base.model };
+  return applyActiveDowngrade(resolvedModel, activeDowngrades);
 }
 
 function selectInputs(
@@ -1181,6 +1336,7 @@ type NodeInput = {
   preset?: string;
   effort?: EffortName;
   model?: ResolvedModel;
+  councilSeat?: number;
   ultracode?: boolean;
   workspace?: "root" | "worktree";
   baseRef?: string;
@@ -1228,6 +1384,7 @@ type PayloadInput = {
   presets?: Record<string, PresetEntry>;
   roleDefaults?: Record<string, RouteEntry>;
   defaultUltracode?: boolean;
+  safeguardMode?: "auto" | "preemptive";
   notifyThreadId?: string;
   notifyMode?: "gates" | "stages" | "off";
   desktopNotify?: boolean;
@@ -1364,6 +1521,30 @@ export default workflow(
       if (!milestoneNodeIds.includes(id)) milestoneNodeIds.push(id);
     };
     let lastImplementerInstanceId: string | undefined = undefined;
+    const activeDowngrades: Record<string, { instanceId: string; model: string }> = {};
+    if (payload.safeguardMode === "preemptive" && modelsState.config.safeguardFallbacks) {
+      for (const [fromKey, entry] of Object.entries(modelsState.config.safeguardFallbacks)) {
+        const target = resolveSafeguardFallbackTarget(entry, modelsState.config);
+        if (target && `${target.instanceId}/${target.model}` !== fromKey) {
+          activeDowngrades[fromKey] = target;
+        }
+      }
+      const pairs = Object.entries(activeDowngrades).map(
+        ([fromKey, t]) => `${fromKey} -> ${t.instanceId}/${t.model}`,
+      );
+      if (pairs.length > 0) {
+        yield* step.try(
+          "preemptive-safeguard-log",
+          { returns: Schema.Void },
+          Effect.gen(function* () {
+            appendStatusLine(
+              runDir,
+              `SAFEGUARD-PREEMPTIVE active for this run: ${pairs.join(", ")}`,
+            );
+          }),
+        );
+      }
+    }
 
     const maybeSpillNodeOutput = (
       stepName: string,
@@ -1395,8 +1576,10 @@ export default workflow(
       Effect.gen(function* () {
         let attempt = 1;
         let retryGuidance: string | undefined = undefined;
+        let currentModel = applyActiveDowngrade(opts.model, activeDowngrades);
 
         while (true) {
+          currentModel = applyActiveDowngrade(currentModel, activeDowngrades);
           const stepName = attempt === 1 ? opts.baseStepName : `${opts.baseStepName}#${attempt}`;
           const taskText = retryGuidance
             ? `${opts.node.task}\n\nRetry guidance (attempt #${attempt}): ${retryGuidance}`
@@ -1423,7 +1606,7 @@ export default workflow(
                 ? `${payload.title} · ${opts.node.id}`
                 : `${payload.title} · ${opts.node.id} (#${attempt})`,
             brief,
-            model: opts.model,
+            model: currentModel,
             workspace: buildWorkspace(opts.node),
             returns: opts.returnsSchema,
             timeout: opts.node.timeout ?? "45 minutes",
@@ -1432,17 +1615,18 @@ export default workflow(
           if (opts.node.interactionMode) agentOpts.interactionMode = opts.node.interactionMode;
 
           const stopOnRefusal = (
+            failedModel: ResolvedModel,
             kind: "refusal" | "empty_output",
             detail: string,
             childThreadRef: string | null,
           ) =>
             Effect.gen(function* () {
-              const modelLabel = `${opts.model.instanceId}/${opts.model.model}`;
+              const modelLabel = `${failedModel.instanceId}/${failedModel.model}`;
               const label = kind === "refusal" ? "Refusal/safeguard" : "Empty-output";
               yield* notifyEvent(`${stepName}/refusal-notify`, {
                 level: "gate",
                 desktopTitle: `T3 Flow Fail-Fast · ${payload.title}`,
-                desktopBody: `${label} at ${opts.node.id} (${opts.model.model}) — stopped immediately to protect account.`,
+                desktopBody: `${label} at ${opts.node.id} (${failedModel.model}) — stopped immediately to protect account.`,
                 statusLine: `FAIL-FAST (${kind}) \`${opts.node.id}\` [${modelLabel}] (attempt #${attempt}): ${detail}`,
                 threadMessage: [
                   "[dynamic-flow event: node-refusal]",
@@ -1455,7 +1639,7 @@ export default workflow(
                   `Artifacts dir: ${runDir}`,
                   "",
                   "Fail-fast stopped this run immediately to avoid repeated upstream refusal/safeguard hits.",
-                  "Report the exact refusal/empty-output detail to the user. Do NOT re-run the same prompt verbatim—revise the triggering prompt/skill wording or switch model (e.g., opus or another provider) before starting a new run.",
+                  "Report the exact refusal/empty-output detail to the user. Do NOT re-run the same prompt verbatim—revise the triggering prompt/skill wording or switch model before starting a new run.",
                 ]
                   .filter(Boolean)
                   .join("\n"),
@@ -1463,6 +1647,43 @@ export default workflow(
               return yield* stop(
                 `${label} fail-fast at ${opts.node.id} (${modelLabel}): ${detail}`,
               );
+            });
+
+          const trySafeguardDowngrade = (
+            failedModel: ResolvedModel,
+            kind: "refusal" | "empty_output",
+            detail: string,
+            childThreadRef: string | null,
+          ) =>
+            Effect.gen(function* () {
+              const fromKey = `${failedModel.instanceId}/${failedModel.model}`;
+              const fallbackEntry = modelsState.config.safeguardFallbacks?.[fromKey];
+              const target = resolveSafeguardFallbackTarget(fallbackEntry, modelsState.config);
+              if (!target || `${target.instanceId}/${target.model}` === fromKey) {
+                return null;
+              }
+              activeDowngrades[fromKey] = target;
+              const nextModel = rewriteModelWithFallback(failedModel, target);
+              const toKey = `${nextModel.instanceId}/${nextModel.model}`;
+              yield* notifyEvent(`${stepName}/downgrade-notify`, {
+                level: "milestone",
+                desktopTitle: `T3 Flow Auto-Downgrade · ${payload.title}`,
+                desktopBody: `${failedModel.model} hit ${kind} at ${opts.node.id} → downgraded to ${nextModel.model} for this flow.`,
+                statusLine: `AUTO-DOWNGRADE (${kind}) \`${opts.node.id}\`: ${fromKey} -> ${toKey} (applies to remainder of run) — ${detail}`,
+                threadMessage: [
+                  "[dynamic-flow event: model-downgraded]",
+                  `Run: ${run.id} (${payload.title})`,
+                  `Node: ${opts.node.id} (${opts.node.action}, attempt #${attempt})`,
+                  `Downgrade: ${fromKey} -> ${toKey} (active for this node retry and all remaining nodes in this run)`,
+                  `Trigger (${kind}): ${detail}`,
+                  childThreadRef ? `Previous child thread: ${childThreadRef}` : "",
+                  "",
+                  "Relay a concise 1-2 line notice to the user that the flow automatically downgraded and is continuing without pausing. Do not stop the run or start extra work.",
+                ]
+                  .filter(Boolean)
+                  .join("\n"),
+              });
+              return nextModel;
             });
 
           const attemptOut = yield* agent.try(stepName, agentOpts);
@@ -1476,14 +1697,22 @@ export default workflow(
               const childThreadRef = formatThreadRef(
                 (attemptOut as Record<string, unknown>).thread,
               );
-              return yield* stopOnRefusal(
+              const detail = compactOneLine(rawVal.summary);
+              const downgraded = yield* trySafeguardDowngrade(
+                currentModel,
                 "refusal",
-                compactOneLine(rawVal.summary),
+                detail,
                 childThreadRef,
               );
+              if (downgraded) {
+                currentModel = downgraded;
+                attempt += 1;
+                continue;
+              }
+              return yield* stopOnRefusal(currentModel, "refusal", detail, childThreadRef);
             }
             if (rawVal?.status !== "blocked") {
-              return { stepName, skipped: false, value: attemptOut.value as T };
+              return { stepName, skipped: false, model: currentModel, value: attemptOut.value as T };
             }
 
             const storedBlocked = yield* maybeSpillNodeOutput(stepName, {
@@ -1540,6 +1769,7 @@ export default workflow(
               return {
                 stepName,
                 skipped: true,
+                model: currentModel,
                 skipReason: decision.value.reason,
                 failReason: `blocked: ${storedBlocked.summary.slice(0, 300)}`,
                 blockedArtifacts: storedBlocked.artifacts,
@@ -1571,7 +1801,23 @@ export default workflow(
                 };
 
           if (inspection.failFast && (inspection.kind === "refusal" || inspection.kind === "empty_output")) {
-            return yield* stopOnRefusal(inspection.kind, inspection.detail, childThreadRef);
+            const downgraded = yield* trySafeguardDowngrade(
+              currentModel,
+              inspection.kind,
+              inspection.detail,
+              childThreadRef,
+            );
+            if (downgraded) {
+              currentModel = downgraded;
+              attempt += 1;
+              continue;
+            }
+            return yield* stopOnRefusal(
+              currentModel,
+              inspection.kind,
+              inspection.detail,
+              childThreadRef,
+            );
           }
 
           const failureReason = inspection.detail || attemptOut.reason;
@@ -1615,6 +1861,7 @@ export default workflow(
             return {
               stepName,
               skipped: true,
+              model: currentModel,
               skipReason: decision.value.reason,
               failReason: failureReason,
               blockedArtifacts: undefined as ReadonlyArray<string> | undefined,
@@ -1630,6 +1877,7 @@ export default workflow(
       stepName: string,
       node: NodeInput,
       extraInputs?: Record<string, StoredResult>,
+      councilSeatIndex?: number,
     ) =>
       Effect.gen(function* () {
         const model = resolveModel(
@@ -1637,6 +1885,8 @@ export default workflow(
           modelsState,
           lastImplementerInstanceId,
           payload.defaultUltracode,
+          councilSeatIndex,
+          activeDowngrades,
         );
         const mergedResults = extraInputs ? { ...results, ...extraInputs } : results;
         const ran = yield* runAgentWithRecovery<{
@@ -1651,11 +1901,12 @@ export default workflow(
           model,
         });
 
+        const finalInstanceId = ran.model?.instanceId ?? model.instanceId;
         if (ran.skipped) {
           return {
             id: node.id,
             action: node.action,
-            instanceId: model.instanceId,
+            instanceId: finalInstanceId,
             value: {
               status: "done" as const,
               summary: ran.skipReason
@@ -1667,8 +1918,32 @@ export default workflow(
         }
 
         const value = yield* maybeSpillNodeOutput(ran.stepName, ran.value);
-        return { id: node.id, action: node.action, instanceId: model.instanceId, value };
+        return { id: node.id, action: node.action, instanceId: finalInstanceId, value };
       });
+
+    const assignCouncilSeats = (
+      nodes: ReadonlyArray<NodeInput>,
+    ): Array<number | undefined> => {
+      const prof =
+        modelsState.config.profiles[modelsState.activeProfile] ??
+        modelsState.config.profiles.multi ??
+        BUILTIN_FLOW_MODELS.profiles.multi;
+      const roleCounters: Record<string, number> = {};
+      return nodes.map((node) => {
+        if (node.model || node.preset || node.councilSeat !== undefined) return undefined;
+        const effectiveRole = resolveEffectiveRole(node, modelsState.config);
+        const route = node.role
+          ? (prof.roles[node.role] ?? prof.actions?.[node.action])
+          : (prof.actions?.[node.action] ?? prof.roles[effectiveRole]);
+        const hasCouncil =
+          (route?.council && route.council.length > 0) ||
+          (effectiveRole === "researcher" && prof.council && prof.council.length > 0);
+        if (!hasCouncil) return undefined;
+        const seat = roleCounters[effectiveRole] ?? 0;
+        roleCounters[effectiveRole] = seat + 1;
+        return seat;
+      });
+    };
 
     const runAgentsStage = (
       prefix: string,
@@ -1680,10 +1955,13 @@ export default workflow(
       },
     ) =>
       Effect.gen(function* () {
+        const councilSeats = assignCouncilSeats(stage.nodes);
         if (stage.mode === "parallel" && stage.nodes.length > 1) {
           const concurrency = stage.concurrency ?? stage.nodes.length;
           const outputs = yield* Effect.all(
-            stage.nodes.map((node) => runNode(`${prefix}/${node.id}`, node)),
+            stage.nodes.map((node, idx) =>
+              runNode(`${prefix}/${node.id}`, node, undefined, councilSeats[idx]),
+            ),
             { concurrency },
           );
           const blocked: Array<string> = [];
@@ -1718,8 +1996,9 @@ export default workflow(
         }
 
         const completedIds: Array<string> = [];
-        for (const node of stage.nodes) {
-          const out = yield* runNode(`${prefix}/${node.id}`, node);
+        for (let idx = 0; idx < stage.nodes.length; idx++) {
+          const node = stage.nodes[idx];
+          const out = yield* runNode(`${prefix}/${node.id}`, node, undefined, councilSeats[idx]);
           results[out.id] = out.value;
           recordMilestoneNode(out.id);
           completedIds.push(`${out.id}:${out.value.status}`);
@@ -1890,6 +2169,8 @@ export default workflow(
           modelsState,
           lastImplementerInstanceId,
           payload.defaultUltracode,
+          undefined,
+          activeDowngrades,
         );
         const expandExtra = [
           "Return structured JSON matching ExpandOutput:",
@@ -1902,7 +2183,7 @@ export default workflow(
           '  3. `kind: "milestone"`: `{ id, kind: "milestone", title, summary?, nextTitle?, inputsFrom? }` — auto-copilot forward checkpoint: pushes a concise progress report back to the main thread and immediately advances to the next stage without pausing.',
           '  4. `kind: "expand"`: `{ id, kind: "expand", planner: {...}, confirm?: false, askTitle? }` — just-in-time planning for a subsequent milestone against the updated repo (set `confirm: false` when the user already approved the multi-milestone roadmap).',
           '  5. `kind: "ask"`: `{ id, kind: "ask", title, choices?, inputsFrom? }` — pause only for genuine unresolved product/architecture decisions.',
-          'Prefer setting `role` (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `hard-case`) so the active model profile selects the right model and effort automatically (use `worker` for normal scoped coding, `migrator` for large multi-file refactors, `hard-case` for deepest reasoning; omit `preset` unless a specific model is needed). For multi-milestone roadmaps, structure each milestone as its own implementation/expand stage + bounded `loop` + `milestone` checkpoint so auto-copilot reports each milestone and advances automatically. Use `workspace: "worktree"` for parallel code-editing nodes. Leave `ultracode` omitted/false unless specifically requested. Keep node ids unique across the run.',
+          'Prefer setting `role` (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `researcher`, `hard-case`) so the active model profile selects the right model and effort automatically (use `worker` for normal scoped coding, `migrator` for large multi-file refactors, `researcher` + `action: "research"` only for 3-Model Research Council stages where 3 parallel nodes automatically map to the 3 council seats at `xhigh` effort, `hard-case` for deepest reasoning; omit `preset` and `effort` unless an explicit override is requested). For multi-milestone roadmaps, structure each milestone as its own implementation/expand stage + bounded `loop` + `milestone` checkpoint so auto-copilot reports each milestone and advances automatically. Use `workspace: "worktree"` for parallel code-editing nodes. Leave `ultracode` omitted/false unless specifically requested. Keep node ids unique across the run.',
         ].join("\n");
 
         const planStepName = `${prefix}/expand-plan-${stage.id}`;

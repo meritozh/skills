@@ -11,7 +11,7 @@ Install or update the complete `/flow` runtime and cross-harness role definition
 
 1. **Workflow runner**: [assets/dynamic-flow.ts](assets/dynamic-flow.ts) → `$T3CODE_WORKFLOWS/dynamic-flow.ts` (defaults to `~/.t3/workflows/dynamic-flow.ts`) via atomic rename so T3 Code hot-reloads cleanly.
 2. **Flexible model & profile config**: [assets/flow-models.json](assets/flow-models.json) → `~/.t3/flow-models.json` (initialized if missing; existing user edits are preserved unless `--merge-config` or `--reset-config` is passed).
-3. **Unified subagent roles** from [assets/roles.json](assets/roles.json) (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `hard-case`), applying any `harnessRoles` overrides in `~/.t3/flow-models.json`:
+3. **Unified subagent roles** from [assets/roles.json](assets/roles.json) (`explorer`, `worker`, `verifier`, `planner`, `reviewer`, `migrator`, `researcher`, `hard-case`), applying any `harnessRoles` overrides in `~/.t3/flow-models.json`:
    - **Claude Code**: `~/.claude/agents/<role>.md` (or `<project>/.claude/agents/`) with `model` + `effort` + read-only `disallowedTools`.
    - **Codex**: `~/.codex/agents/<role>.toml` (or `<project>/.codex/agents/`) with inherited/pinned `model` + `model_reasoning_effort`.
    - **Antigravity**: `~/.gemini/config/agents/<role>.md` (or `<project>/.agents/agents/`) with `model` tier (`flash` / `inherit` / `pro`), plus linking `~/.t3/userdata/providers/antigravity/*/config/agents` → `~/.gemini/config/agents` when absent so T3 Code's Antigravity provider discovers the same global roles.
