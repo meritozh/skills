@@ -71,11 +71,12 @@ node skills/flow-setup/scripts/sync-flow.mjs --roles --project /path/to/repo
 ## Layout
 
 ```text
-skills/<name>/SKILL.md                   # atomic published skills
-skills/flow-setup/assets/dynamic-flow.ts # T3 Durable Workflow dynamic runner
+skills/<name>/SKILL.md                    # atomic published skills
+skills/flow/references/*.md               # on-demand progressive references for /flow
+skills/flow-setup/assets/dynamic-flow.ts  # T3 Durable Workflow dynamic runner
 skills/flow-setup/assets/flow-models.json # default presets, profiles, and harness role overrides
-skills/flow-setup/assets/roles.json      # single source of truth for the 8 shared subagent roles
-skills/flow-setup/scripts/sync-flow.mjs  # cross-harness sync script (Claude, Codex, Antigravity, T3)
-.claude-plugin/marketplace.json          # Claude plugin groups
-skills.sh.json                           # skills.sh groups
+skills/flow-setup/assets/roles.json       # single source of truth for the 8 shared subagent roles
+skills/flow-setup/scripts/sync-flow.mjs   # cross-harness sync script (Claude, Codex, Antigravity, T3)
+.claude-plugin/marketplace.json           # Claude plugin groups
+skills.sh.json                            # skills.sh groups
 ```
