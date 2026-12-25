@@ -17,11 +17,6 @@
       "model": "claude-sonnet-5-6",
       "defaultEffort": "medium"
     },
-    "fable": {
-      "instanceId": "claudeAgent",
-      "model": "claude-fable-5-2",
-      "defaultEffort": "high"
-    },
     "haiku": {
       "instanceId": "claudeAgent",
       "model": "claude-haiku-5-5",
@@ -51,11 +46,6 @@
       "instanceId": "antigravity",
       "model": "gemini-helium",
       "defaultEffort": "medium"
-    },
-    "carbon": {
-      "instanceId": "antigravity",
-      "model": "gemini-4-carbon",
-      "defaultEffort": "high"
     },
     "hydrogen": {
       "instanceId": "antigravity",
@@ -118,7 +108,7 @@
         "researcher": {
           "preset": "opus",
           "effort": "xhigh",
-          "council": ["opus", "sonnet", "fable"]
+          "council": ["opus", "opus55", "sonnet"]
         },
         "hard-case": { "preset": "opus", "effort": "max" }
       }
@@ -152,7 +142,7 @@
         "researcher": {
           "preset": "neon",
           "effort": "xhigh",
-          "council": ["neon", "carbon", "helium"]
+          "council": ["neon", "helium", "hydrogen"]
         },
         "hard-case": { "preset": "neon", "effort": "xhigh" }
       }

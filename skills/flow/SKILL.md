@@ -36,7 +36,7 @@ Combine **1 Role + 1 Action + 0..N Lenses** per node:
 | `researcher` | `research` | `xhigh` | **3-Model Research Council only**: web + codebase prior-art research across 3 `roles.researcher.council` seats |
 | `hard-case` | deep `debug` / `plan` | `max` | Deepest reasoning: race conditions, deadlocks, formal invariants |
 
-**Config resolution (highest first):** explicit user/node override → `<project>/.t3/flow-models.json` → `~/.t3/flow-models.json` (active `profile`: `multi` default, `claude`, `codex`, `antigravity`, `budget`, or custom) → `dynamic-flow.ts` defaults. Effort translates & clamps automatically per provider (`effort` / `reasoningEffort` / `thought_level`). Inside `dynamic-flow`, Claude nodes default to `ultracode: false`.
+**Config resolution (highest first):** explicit user/node override → `<project>/.t3/flow-models.json` → `~/.t3/flow-models.json` (active `profile`: `multi` default, `claude`, `codex`, `antigravity`, `budget`, or custom) → `dynamic-flow.ts` defaults. Effort translates & clamps automatically per provider (`effort` / `reasoningEffort` / `thought_level`). Inside `dynamic-flow`, Claude nodes default to `ultracode: false`. Never auto-schedule `carbon` (`gemini-4-carbon`) or `fable` (`claude-fable-*`)—only use them when the user explicitly requests them.
 
 ## 3. Small tier (inline — no extra files needed)
 

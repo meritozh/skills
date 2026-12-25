@@ -222,14 +222,12 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
     opus: { instanceId: "claudeAgent", model: "claude-opus-5-6", defaultEffort: "high" },
     opus55: { instanceId: "claudeAgent", model: "claude-opus-5-5", defaultEffort: "high" },
     sonnet: { instanceId: "claudeAgent", model: "claude-sonnet-5-6", defaultEffort: "medium" },
-    fable: { instanceId: "claudeAgent", model: "claude-fable-5-2", defaultEffort: "high" },
     haiku: { instanceId: "claudeAgent", model: "claude-haiku-5-5", defaultEffort: "low" },
     astra: { instanceId: "codex", model: "gpt-6.3-astra", defaultEffort: "medium" },
     sol: { instanceId: "codex", model: "gpt-6.2-sol", defaultEffort: "medium" },
     luna: { instanceId: "codex", model: "gpt-6-luna", defaultEffort: "low" },
     neon: { instanceId: "antigravity", model: "gemini-4-neon", defaultEffort: "high" },
     helium: { instanceId: "antigravity", model: "gemini-helium", defaultEffort: "medium" },
-    carbon: { instanceId: "antigravity", model: "gemini-4-carbon", defaultEffort: "high" },
     hydrogen: { instanceId: "antigravity", model: "gemini-4-hydrogen", defaultEffort: "medium" },
   },
   safeguardFallbacks: {
@@ -285,7 +283,7 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
         researcher: {
           preset: "opus",
           effort: "xhigh",
-          council: ["opus", "sonnet", "fable"],
+          council: ["opus", "opus55", "sonnet"],
         },
         "hard-case": { preset: "opus", effort: "max" },
       },
@@ -317,7 +315,7 @@ const BUILTIN_FLOW_MODELS: FlowModelsConfig = {
         researcher: {
           preset: "neon",
           effort: "xhigh",
-          council: ["neon", "carbon", "helium"],
+          council: ["neon", "helium", "hydrogen"],
         },
         "hard-case": { preset: "neon", effort: "xhigh" },
       },
