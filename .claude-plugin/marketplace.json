@@ -36,6 +36,14 @@
         "./skills/minimal",
         "./skills/unslop"
       ]
+    },
+    {
+      "name": "meoz",
+      "source": "./",
+      "skills": [
+        "./skills/meoz",
+        "./skills/meoz-market"
+      ]
     }
   ]
 }
